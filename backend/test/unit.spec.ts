@@ -1,6 +1,17 @@
 import { isValidDate, nowLocal, overlaps, toHHMM, toMin, weekdayOf } from '../src/common/time';
 import { slugify } from '../src/auth/auth.service';
 import { serializeHour } from '../src/establishment/establishment.service';
+import { jwtSecret } from '../src/common/jwt-secret';
+
+describe('jwtSecret', () => {
+  it('usa o segredo configurado', () => {
+    expect(jwtSecret({ JWT_SECRET: ' abc ', NODE_ENV: 'production' })).toBe('abc');
+  });
+  it('tem padrão fora de produção e exige o segredo em produção', () => {
+    expect(jwtSecret({ NODE_ENV: 'test' })).toBe('dev-secret-local');
+    expect(() => jwtSecret({ NODE_ENV: 'production', JWT_SECRET: ' ' })).toThrow(/JWT_SECRET/);
+  });
+});
 
 describe('common/time', () => {
   it('converte HH:MM <-> minutos', () => {
