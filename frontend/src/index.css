@@ -1,0 +1,99 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-nevoa font-sans text-noite antialiased; }
+  h1, h2, h3 { @apply font-display; }
+  ::selection { background: #B2E32A; color: #031C04; }
+  :focus-visible { outline: 2px solid #4E9A3A; outline-offset: 2px; }
+  body.intro-lock { overflow: hidden; }
+}
+
+@layer components {
+  /* Fundo claro do site da Kliq: névoa + brilhos lima + grade sutil */
+  .bg-kliq {
+    background-color: #F6F8F4;
+    background-image:
+      radial-gradient(520px 520px at 0% 28%, rgba(178, 227, 42, .22), transparent 70%),
+      radial-gradient(760px 560px at 100% 0%, rgba(135, 197, 58, .20), transparent 70%),
+      radial-gradient(640px 480px at 90% 85%, rgba(178, 227, 42, .12), transparent 70%),
+      linear-gradient(rgba(3, 28, 4, .035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(3, 28, 4, .035) 1px, transparent 1px);
+    background-size: auto, auto, auto, 56px 56px, 56px 56px;
+    background-attachment: fixed;
+  }
+
+  .card { @apply rounded-[20px] border border-borda bg-white shadow-card; }
+
+  .eyebrow {
+    @apply inline-flex items-center gap-2 rounded-full border border-borda bg-white px-3.5 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-floresta;
+  }
+  .eyebrow::before { content: ''; @apply h-[7px] w-[7px] rounded-full bg-folha; }
+
+  .btn-primary {
+    @apply inline-flex min-h-[48px] items-center justify-center gap-3 rounded-full bg-floresta py-1.5 pl-5 pr-1.5 text-sm font-semibold text-white shadow-glow-green transition hover:bg-noite disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary .btn-dot { @apply inline-flex h-[34px] w-[34px] items-center justify-center rounded-full bg-lima text-noite; }
+  .btn-primary.btn-plain { @apply px-6; }
+
+  .btn-secondary {
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-borda-forte bg-white px-5 text-sm font-semibold text-noite transition hover:border-floresta hover:text-floresta disabled:opacity-50;
+  }
+  .btn-icon {
+    @apply inline-flex h-11 w-11 items-center justify-center rounded-full border border-borda-forte bg-white text-ardosia transition hover:border-floresta hover:text-floresta;
+  }
+  .btn-danger {
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-red-200 bg-white px-5 text-sm font-semibold text-red-700 transition hover:bg-red-50;
+  }
+
+  .field-label { @apply flex flex-col gap-2 text-sm font-medium text-ardosia; }
+  .field {
+    @apply min-h-[48px] w-full rounded-xl border border-borda-forte bg-white px-4 text-base font-normal text-noite outline-none transition placeholder:text-salvia focus:border-floresta focus:ring-2 focus:ring-lima/40;
+  }
+
+  .step-num { @apply inline-flex h-7 w-7 items-center justify-center rounded-full bg-lima text-[13px] font-semibold text-noite; }
+
+  .chip-on { @apply border-floresta bg-[#F1F8E2]; }
+  .chip-off { @apply border-borda bg-white hover:border-folha; }
+}
+
+/* ===== Entrada das páginas (leve, padrão Kliq: fade + subida curta) ===== */
+@keyframes enter-up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes enter-left { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+@keyframes enter-right { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes enter-down { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
+
+/* Blocos da página entram em sequência (cada filho direto do conteúdo) */
+.page-enter > * > * { opacity: 0; }
+.page-enter.is-ready > * > * { animation: enter-up .7s cubic-bezier(.16,1,.3,1) both; }
+.page-enter.is-ready > * > *:nth-child(2) { animation-delay: .08s; }
+.page-enter.is-ready > * > *:nth-child(3) { animation-delay: .16s; }
+.page-enter.is-ready > * > *:nth-child(4) { animation-delay: .24s; }
+.page-enter.is-ready > * > *:nth-child(n+5) { animation-delay: .32s; }
+
+/* Listas e grades de cards: cada item entra um pouco depois do anterior */
+.stagger > * { animation: enter-up .65s cubic-bezier(.16,1,.3,1) both; }
+.stagger > *:nth-child(1) { animation-delay: calc(var(--stagger-base, 0s) + .05s); }
+.stagger > *:nth-child(2) { animation-delay: calc(var(--stagger-base, 0s) + .11s); }
+.stagger > *:nth-child(3) { animation-delay: calc(var(--stagger-base, 0s) + .17s); }
+.stagger > *:nth-child(4) { animation-delay: calc(var(--stagger-base, 0s) + .23s); }
+.stagger > *:nth-child(5) { animation-delay: calc(var(--stagger-base, 0s) + .29s); }
+.stagger > *:nth-child(6) { animation-delay: calc(var(--stagger-base, 0s) + .35s); }
+.stagger > *:nth-child(n+7) { animation-delay: calc(var(--stagger-base, 0s) + .41s); }
+.page-enter:not(.is-ready) .stagger > * { animation: none; opacity: 0; }
+
+/* Sidebar: itens deslizam da esquerda */
+.nav-enter > * { opacity: 0; }
+.nav-enter.is-ready > * { animation: enter-left .55s cubic-bezier(.16,1,.3,1) both; }
+.nav-enter.is-ready > *:nth-child(2) { animation-delay: .05s; }
+.nav-enter.is-ready > *:nth-child(3) { animation-delay: .1s; }
+.nav-enter.is-ready > *:nth-child(4) { animation-delay: .15s; }
+.nav-enter.is-ready > *:nth-child(5) { animation-delay: .2s; }
+.nav-enter.is-ready > *:nth-child(6) { animation-delay: .25s; }
+
+.enter-down { animation: enter-down .6s cubic-bezier(.16,1,.3,1) both; }
+.enter-right { animation: enter-right .8s cubic-bezier(.16,1,.3,1) .25s both; }
+
+/* Movimento reduzido: como no site da Kliq, as entradas são mantidas (curtas e sem loop). */

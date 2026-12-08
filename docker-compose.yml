@@ -1,0 +1,37 @@
+name: kliq-manager
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kliq
+      POSTGRES_PASSWORD: kliq
+      POSTGRES_DB: kliq_manager
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kliq -d kliq_manager"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://kliq:kliq@db:5432/kliq_manager?schema=public
+      JWT_SECRET: ${JWT_SECRET:-troque-este-segredo-em-producao}
+      API_PORT: 3000
+      CORS_ORIGIN: http://localhost:5173
+      TZ_BUSINESS: America/Sao_Paulo
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:

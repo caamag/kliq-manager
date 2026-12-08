@@ -1,0 +1,121 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Conta do estabelecimento (cada conta do admin é um estabelecimento)
+model Establishment {
+  id           String   @id @default(uuid())
+  name         String
+  slug         String   @unique
+  email        String   @unique
+  passwordHash String
+  phone        String?
+  address      String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  hours         BusinessHour[]
+  services      Service[]
+  professionals Professional[]
+  appointments  Appointment[]
+}
+
+/// Horário de funcionamento por dia da semana (0 = domingo ... 6 = sábado)
+model BusinessHour {
+  id              String        @id @default(uuid())
+  establishmentId String
+  establishment   Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  weekday         Int
+  isOpen          Boolean       @default(true)
+  /// minutos desde 00:00
+  openMin         Int           @default(540)
+  closeMin        Int           @default(1140)
+
+  @@unique([establishmentId, weekday])
+}
+
+model Service {
+  id              String        @id @default(uuid())
+  establishmentId String
+  establishment   Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  name            String
+  description     String?
+  durationMin     Int
+  priceCents      Int
+  active          Boolean       @default(true)
+  createdAt       DateTime      @default(now())
+
+  professionals ProfessionalService[]
+  appointments  Appointment[]
+}
+
+model Professional {
+  id              String        @id @default(uuid())
+  establishmentId String
+  establishment   Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  name            String
+  phone           String?
+  email           String?
+  active          Boolean       @default(true)
+  createdAt       DateTime      @default(now())
+
+  services     ProfessionalService[]
+  shifts       WorkShift[]
+  appointments Appointment[]
+}
+
+model ProfessionalService {
+  professionalId String
+  professional   Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  serviceId      String
+  service        Service      @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([professionalId, serviceId])
+}
+
+/// Escala semanal do profissional: um turno por dia da semana
+model WorkShift {
+  id             String       @id @default(uuid())
+  professionalId String
+  professional   Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  weekday        Int
+  startMin       Int
+  endMin         Int
+
+  @@unique([professionalId, weekday])
+}
+
+enum AppointmentStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+model Appointment {
+  id              String            @id @default(uuid())
+  code            String            @unique
+  establishmentId String
+  establishment   Establishment     @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  professionalId  String
+  professional    Professional      @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  serviceId       String
+  service         Service           @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  customerName    String
+  customerPhone   String
+  customerEmail   String
+  /// data local do estabelecimento, YYYY-MM-DD
+  date            String
+  startMin        Int
+  endMin          Int
+  priceCents      Int
+  status          AppointmentStatus @default(CONFIRMED)
+  createdAt       DateTime          @default(now())
+
+  @@index([establishmentId, date])
+  @@index([professionalId, date])
+}

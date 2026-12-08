@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 100 100">
+  <title>Kliq — símbolo sem fundo</title>
+  <g stroke-width="15" stroke-linecap="round">
+    <line x1="18" y1="18" x2="50" y2="18" stroke="#B2E32A"/>
+    <line x1="82" y1="18" x2="82" y2="50" stroke="#87C53A"/>
+    <line x1="82" y1="82" x2="50" y2="82" stroke="#195609"/>
+    <line x1="18" y1="82" x2="18" y2="50" stroke="#435559"/>
+  </g>
+  <circle cx="18" cy="18" r="12" fill="#B2E32A"/><circle cx="50" cy="18" r="12" fill="#B2E32A"/>
+  <circle cx="82" cy="18" r="12" fill="#87C53A"/><circle cx="82" cy="50" r="12" fill="#87C53A"/>
+  <circle cx="82" cy="82" r="12" fill="#195609"/><circle cx="50" cy="82" r="12" fill="#195609"/>
+  <circle cx="18" cy="82" r="12" fill="#435559"/><circle cx="18" cy="50" r="12" fill="#435559"/>
+  <circle cx="50" cy="50" r="12" fill="#031C04"/>
+</svg>

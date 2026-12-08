@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>Kliq — ícone do app</title>
+  <rect width="512" height="512" rx="112" fill="#031C04"/>
+  <svg x="87" y="87" width="338" height="338" viewBox="0 0 100 100">
+    <g stroke-width="15" stroke-linecap="round">
+      <line x1="18" y1="18" x2="50" y2="18" stroke="#B2E32A"/>
+      <line x1="82" y1="18" x2="82" y2="50" stroke="#87C53A"/>
+      <line x1="82" y1="82" x2="50" y2="82" stroke="#4E9A3A"/>
+      <line x1="18" y1="82" x2="18" y2="50" stroke="#8FA5A5"/>
+    </g>
+    <circle cx="18" cy="18" r="12" fill="#B2E32A"/><circle cx="50" cy="18" r="12" fill="#B2E32A"/>
+    <circle cx="82" cy="18" r="12" fill="#87C53A"/><circle cx="82" cy="50" r="12" fill="#87C53A"/>
+    <circle cx="82" cy="82" r="12" fill="#4E9A3A"/><circle cx="50" cy="82" r="12" fill="#4E9A3A"/>
+    <circle cx="18" cy="82" r="12" fill="#8FA5A5"/><circle cx="18" cy="50" r="12" fill="#8FA5A5"/>
+    <circle cx="50" cy="50" r="12" fill="#FFFFFF"/>
+  </svg>
+</svg>

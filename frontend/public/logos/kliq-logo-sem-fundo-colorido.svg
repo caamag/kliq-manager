@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="628" height="256" viewBox="0 0 314 128">
+  <title>Kliq — logo sem fundo, colorido (para fundos claros)</title>
+  <svg x="0" y="5" width="92" height="92" viewBox="0 0 100 100">
+    <g stroke-width="15" stroke-linecap="round">
+      <line x1="18" y1="18" x2="50" y2="18" stroke="#B2E32A"/>
+      <line x1="82" y1="18" x2="82" y2="50" stroke="#87C53A"/>
+      <line x1="82" y1="82" x2="50" y2="82" stroke="#195609"/>
+      <line x1="18" y1="82" x2="18" y2="50" stroke="#435559"/>
+    </g>
+    <circle cx="18" cy="18" r="12" fill="#B2E32A"/><circle cx="50" cy="18" r="12" fill="#B2E32A"/>
+    <circle cx="82" cy="18" r="12" fill="#87C53A"/><circle cx="82" cy="50" r="12" fill="#87C53A"/>
+    <circle cx="82" cy="82" r="12" fill="#195609"/><circle cx="50" cy="82" r="12" fill="#195609"/>
+    <circle cx="18" cy="82" r="12" fill="#435559"/><circle cx="18" cy="50" r="12" fill="#435559"/>
+    <circle cx="50" cy="50" r="12" fill="#031C04"/>
+  </svg>
+  <svg x="120" y="0" width="194" height="128" viewBox="0 0 194 128">
+    <g fill="none" stroke="#031C04" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 12V90"/><path d="M14 68C26 62 36 52 44 40"/><path d="M27 57C34 68 40 79 45 90"/>
+      <path d="M68 12V74C68 85 73 90 82 90"/><path d="M106 52V90"/>
+      <circle cx="150" cy="67" r="22"/><path d="M172 46V110C172 117 176 120 182 120"/>
+    </g>
+    <circle cx="106" cy="24" r="9" fill="#87C53A"/>
+  </svg>
+</svg>
