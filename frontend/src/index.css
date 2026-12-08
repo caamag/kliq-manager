@@ -57,7 +57,26 @@
 
   .chip-on { @apply border-floresta bg-[#F1F8E2]; }
   .chip-off { @apply border-borda bg-white hover:border-folha; }
+
+  /* Painel escuro (login/cadastro): campos e botão no tema noite */
+  .on-dark .field-label { @apply text-salvia-clara; }
+  .on-dark .field {
+    @apply border-borda-escura bg-noite-2 text-white placeholder:text-salvia focus:border-lima focus:ring-lima/25;
+  }
+  .on-dark .btn-primary { @apply bg-lima text-noite shadow-[0_0_0_1px_rgba(178,227,42,.35),0_12px_40px_-12px_rgba(178,227,42,.45)] hover:bg-[#c3ee45]; }
+  .on-dark .btn-primary .btn-dot { @apply bg-noite text-lima; }
+  .on-dark a { @apply text-lima hover:text-white; }
+
+  /* Bloco de métricas (tom pastel da marca + ícone) */
+  .tile { @apply flex flex-col gap-2 rounded-[20px] p-5; }
+  .tile-icon { @apply inline-flex h-10 w-10 items-center justify-center rounded-xl; }
 }
+
+/* Peças flutuando na ilustração do login */
+@keyframes float-y { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+.float-y { animation: float-y 6s ease-in-out infinite; }
+.float-y-slow { animation: float-y 8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .float-y, .float-y-slow { animation: none; } }
 
 /* ===== Entrada das páginas (leve, padrão Kliq: fade + subida curta) ===== */
 @keyframes enter-up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
@@ -92,6 +111,8 @@
 .nav-enter.is-ready > *:nth-child(4) { animation-delay: .15s; }
 .nav-enter.is-ready > *:nth-child(5) { animation-delay: .2s; }
 .nav-enter.is-ready > *:nth-child(6) { animation-delay: .25s; }
+.nav-enter.is-ready > *:nth-child(7) { animation-delay: .3s; }
+.nav-enter.is-ready > *:nth-child(8) { animation-delay: .35s; }
 
 .enter-down { animation: enter-down .6s cubic-bezier(.16,1,.3,1) both; }
 .enter-right { animation: enter-right .8s cubic-bezier(.16,1,.3,1) .25s both; }

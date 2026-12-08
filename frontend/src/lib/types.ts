@@ -49,6 +49,53 @@ export type Appointment = {
 
 export type Slot = { time: string; available: boolean }
 
+export type Product = {
+  id: string
+  name: string
+  description: string | null
+  priceCents: number
+  stock: number
+}
+
+export type ProductSale = {
+  id: string
+  productId: string
+  productName: string
+  quantity: number
+  unitPriceCents: number
+  totalCents: number
+  date: string
+  createdAt: string
+}
+
+type Ranked = { id: string; name: string; count: number; revenueCents: number }
+
+export type Report = {
+  from: string
+  to: string
+  months: { month: string; servicesCount: number; servicesCents: number; productsUnits: number; productsCents: number; cancelled: number }[]
+  totals: {
+    revenueCents: number
+    servicesCents: number
+    productsCents: number
+    servicesCount: number
+    productsUnits: number
+    avgTicketCents: number
+    cancelRate: number
+    uniqueCustomers: number
+    stockValueCents: number
+  }
+  byService: Ranked[]
+  byProfessional: Ranked[]
+  byProduct: { id: string; name: string; units: number; revenueCents: number }[]
+  matrix: {
+    services: { id: string; name: string }[]
+    professionals: { id: string; name: string }[]
+    cells: { serviceId: string; professionalId: string; count: number; revenueCents: number }[]
+  }
+  weekdays: number[]
+}
+
 export type PublicInfo = {
   name: string
   slug: string

@@ -7,6 +7,7 @@ import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
+import { addHistory } from './history';
 
 // Lê o backend/.env (sem sobrescrever variáveis já definidas)
 const envFile = join(__dirname, '..', '.env');
@@ -72,7 +73,8 @@ async function main() {
     });
   }
 
-  console.log(`Seed pronto: conta ${SEED_EMAIL} — página pública /b/barbearia-centro`);
+  const hist = await addHistory(prisma, est.id);
+  console.log(`Seed pronto: conta ${SEED_EMAIL} — página pública /b/barbearia-centro (${hist.appointments} atendimentos e ${hist.sales} vendas de histórico)`);
 }
 
 main()

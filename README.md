@@ -49,6 +49,7 @@ Na primeira execução ele cria o banco em `backend/.pgdata`, aplica as migratio
 
 Para parar, aperte `Ctrl+C` no terminal (desliga API e banco juntos).
 
+**Dados de exemplo para os gráficos:** com o `npm run dev` rodando, `npm --prefix backend run seed:history` cria produtos (se não houver) e ~6 meses de atendimentos e vendas passados — sem apagar o que você cadastrou.
 **Recomeçar do zero:** com o `npm run dev` parado, apague a pasta `backend/.pgdata` e rode `npm run dev` de novo.
 **Só recriar os dados de exemplo:** com o `npm run dev` rodando, execute `npm run seed` em outro terminal.
 
@@ -117,6 +118,8 @@ O `vite-plugin-pwa` já gera manifest e service worker no `npm --prefix frontend
 | PUT | `/api/establishment/hours` | JWT |
 | GET/POST/PUT/DELETE | `/api/services` | JWT |
 | GET/POST/PUT/DELETE | `/api/professionals` | JWT |
+| GET/POST/PUT/DELETE | `/api/products` · `POST /api/products/:id/sales` · `POST /api/products/:id/restock` · `GET /api/products/sales` · `DELETE /api/products/sales/:id` | JWT |
+| GET | `/api/reports?months=1..6` | JWT |
 | GET/POST | `/api/appointments` · `PATCH /api/appointments/:id/cancel` · `GET /api/appointments/slots` | JWT |
 | GET | `/api/public/:slug` · `/api/public/:slug/slots` | — |
 | POST | `/api/public/:slug/appointments` | — |

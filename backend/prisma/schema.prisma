@@ -24,6 +24,39 @@ model Establishment {
   services      Service[]
   professionals Professional[]
   appointments  Appointment[]
+  products      Product[]
+  productSales  ProductSale[]
+}
+
+/// Produto vendido no estabelecimento (uso exclusivo do admin)
+model Product {
+  id              String        @id @default(uuid())
+  establishmentId String
+  establishment   Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  name            String
+  description     String?
+  priceCents      Int
+  stock           Int           @default(0)
+  createdAt       DateTime      @default(now())
+
+  sales ProductSale[]
+}
+
+/// Venda de produto: baixa o estoque. Guarda o preço do momento da venda.
+model ProductSale {
+  id              String        @id @default(uuid())
+  establishmentId String
+  establishment   Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  productId       String
+  product         Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  quantity        Int
+  unitPriceCents  Int
+  totalCents      Int
+  /// data local do estabelecimento, YYYY-MM-DD
+  date            String
+  createdAt       DateTime      @default(now())
+
+  @@index([establishmentId, date])
 }
 
 /// Horário de funcionamento por dia da semana (0 = domingo ... 6 = sábado)
