@@ -29,11 +29,16 @@ export default function AdminLayout() {
   const location = useLocation()
 
   useEffect(() => setMenuOpen(false), [location.pathname])
-  // Menu aberto no celular: trava a rolagem da página por trás
+  // Menu aberto no celular: trava a rolagem do documento inteiro por trás e fecha com Esc
   useEffect(() => {
-    document.body.style.overflow = menuOpen ? 'hidden' : ''
+    if (!menuOpen) return
+    const html = document.documentElement
+    html.classList.add('menu-lock')
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false)
+    window.addEventListener('keydown', onKey)
     return () => {
-      document.body.style.overflow = ''
+      html.classList.remove('menu-lock')
+      window.removeEventListener('keydown', onKey)
     }
   }, [menuOpen])
 
@@ -53,21 +58,34 @@ export default function AdminLayout() {
           <img src="/logos/kliq-manager-sem-fundo-para-fundos-escuros.svg" alt="kliq manager" className="h-8 w-auto" />
           <button
             type="button"
-            onClick={() => setMenuOpen((v) => !v)}
+            onClick={() => setMenuOpen(true)}
             aria-expanded={menuOpen}
             aria-controls="admin-nav"
-            aria-label={menuOpen ? 'Fechar menu' : 'Abrir menu'}
+            aria-label="Abrir menu"
             className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-borda-escura text-white"
           >
-            {menuOpen ? <X size={20} /> : <Menu size={20} />}
+            <Menu size={20} />
           </button>
         </div>
 
         <nav
           id="admin-nav"
           aria-label="Menu do admin"
-          className={`${menuOpen ? 'flex' : 'hidden'} z-40 flex-col gap-8 bg-noite px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 text-white max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-[68px] max-lg:overflow-y-auto lg:sticky lg:top-0 lg:flex lg:h-svh lg:w-[272px] lg:shrink-0 lg:pt-7`}
+          className={`${menuOpen ? 'flex' : 'hidden'} flex-col gap-8 bg-noite px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-white max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:h-[100dvh] max-lg:overflow-y-auto max-lg:overscroll-contain lg:sticky lg:top-0 lg:flex lg:h-svh lg:w-[272px] lg:shrink-0 lg:pt-7`}
         >
+          {/* Celular: o menu é uma tela cheia, com o próprio topo e o botão de fechar sempre visíveis */}
+          <div className="sticky top-0 z-10 -mx-4 flex h-[68px] shrink-0 items-center justify-between bg-noite px-4 lg:hidden">
+            <img src="/logos/kliq-manager-sem-fundo-para-fundos-escuros.svg" alt="kliq manager" className="h-8 w-auto" />
+            <button
+              type="button"
+              onClick={() => setMenuOpen(false)}
+              aria-label="Fechar menu"
+              autoFocus
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-borda-escura text-white"
+            >
+              <X size={20} />
+            </button>
+          </div>
           <img
             src="/logos/kliq-manager-sem-fundo-para-fundos-escuros.svg"
             alt="kliq manager"

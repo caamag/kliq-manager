@@ -128,3 +128,6 @@ dialog.modal[open] { opacity: 1; animation: modal-up .28s cubic-bezier(.2,.8,.2,
 /* Nada (nem animação de entrada deslizando) cria rolagem lateral no celular.
    "clip" não cria contêiner de rolagem, então o menu fixo (sticky) continua funcionando. */
 html, body { overflow-x: clip; }
+
+/* Menu do celular aberto: a página por trás não rola (nem no iOS) */
+html.menu-lock, html.menu-lock body { overflow: hidden; overscroll-behavior: none; }
