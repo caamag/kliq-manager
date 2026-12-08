@@ -4,7 +4,7 @@ import { api } from '../../lib/api'
 import type { Report } from '../../lib/types'
 import { WEEKDAYS_SHORT, brl } from '../../lib/format'
 import { Alert, Avatar, PageHeader, Spinner } from '../../components/ui'
-import { HBarList, Heatmap, Legend, SERIES, StackedBars } from '../../components/charts'
+import { HBarList, Heatmap, SERIES, SeriesToggle, StackedBars } from '../../components/charts'
 
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 const MONTHS_LONG = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
@@ -23,6 +23,10 @@ export default function Results() {
   const [data, setData] = useState<Report | null>(null)
   const [error, setError] = useState('')
   const [showTable, setShowTable] = useState(false)
+  const [series, setSeries] = useState<string[]>(['services', 'products'])
+  const showS = series.includes('services')
+  const showP = series.includes('products')
+  const visibleTotal = (m: Report['months'][number]) => (showS ? m.servicesCents : 0) + (showP ? m.productsCents : 0)
 
   useEffect(() => {
     setData(null)
@@ -113,7 +117,14 @@ export default function Results() {
             <header className="mb-5 flex flex-wrap items-start justify-between gap-3">
               <div className="flex flex-col gap-1">
                 <h2 className="flex items-center gap-2 text-lg font-semibold"><BarChart3 size={18} className="text-floresta" /> Faturamento por mês</h2>
-                <Legend items={[{ label: 'Serviços', color: SERIES.services }, { label: 'Produtos', color: SERIES.products }]} />
+                <p className="text-xs text-ardosia">Toque em uma série para mostrar ou esconder.</p>
+                <div className="mt-1.5">
+                  <SeriesToggle
+                    items={[{ key: 'services', label: 'Serviços', color: SERIES.services }, { key: 'products', label: 'Produtos', color: SERIES.products }]}
+                    value={series}
+                    onChange={setSeries}
+                  />
+                </div>
               </div>
               <button type="button" onClick={() => setShowTable((v) => !v)} aria-pressed={showTable} className="btn-secondary min-h-[38px] px-4">
                 <Table2 size={15} /> {showTable ? 'Ver gráfico' : 'Ver tabela'}
@@ -125,10 +136,10 @@ export default function Results() {
                   <thead className="text-left text-xs text-ardosia">
                     <tr className="border-b border-borda">
                       <th className="py-2 font-medium">Mês</th>
-                      <th className="py-2 text-right font-medium">Atendimentos</th>
-                      <th className="py-2 text-right font-medium">Serviços</th>
-                      <th className="py-2 text-right font-medium">Unid. vendidas</th>
-                      <th className="py-2 text-right font-medium">Produtos</th>
+                      {showS && <th className="py-2 text-right font-medium">Atendimentos</th>}
+                      {showS && <th className="py-2 text-right font-medium">Serviços</th>}
+                      {showP && <th className="py-2 text-right font-medium">Unid. vendidas</th>}
+                      {showP && <th className="py-2 text-right font-medium">Produtos</th>}
                       <th className="py-2 text-right font-medium">Total</th>
                     </tr>
                   </thead>
@@ -136,11 +147,11 @@ export default function Results() {
                     {data.months.map((m) => (
                       <tr key={m.month} className="border-b border-borda last:border-0">
                         <td className="py-2.5 capitalize">{monthLong(m.month)}</td>
-                        <td className="py-2.5 text-right">{m.servicesCount}</td>
-                        <td className="py-2.5 text-right">{brl(m.servicesCents)}</td>
-                        <td className="py-2.5 text-right">{m.productsUnits}</td>
-                        <td className="py-2.5 text-right">{brl(m.productsCents)}</td>
-                        <td className="py-2.5 text-right font-semibold">{brl(m.servicesCents + m.productsCents)}</td>
+                        {showS && <td className="py-2.5 text-right">{m.servicesCount}</td>}
+                        {showS && <td className="py-2.5 text-right">{brl(m.servicesCents)}</td>}
+                        {showP && <td className="py-2.5 text-right">{m.productsUnits}</td>}
+                        {showP && <td className="py-2.5 text-right">{brl(m.productsCents)}</td>}
+                        <td className="py-2.5 text-right font-semibold">{brl(visibleTotal(m))}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -150,10 +161,10 @@ export default function Results() {
               <StackedBars
                 data={data.months.map((m, i) => ({
                   label: monthLabel(m.month) + (i === data.months.length - 1 ? '*' : ''),
-                  total: brlShort(m.servicesCents + m.productsCents),
+                  total: brlShort(visibleTotal(m)),
                   parts: [
-                    { name: 'Serviços', value: m.servicesCents, color: SERIES.services, display: `${brl(m.servicesCents)} · ${m.servicesCount} atend.` },
-                    { name: 'Produtos', value: m.productsCents, color: SERIES.products, display: `${brl(m.productsCents)} · ${m.productsUnits} un.` },
+                    ...(showS ? [{ name: 'Serviços', value: m.servicesCents, color: SERIES.services, display: `${brl(m.servicesCents)} · ${m.servicesCount} atend.` }] : []),
+                    ...(showP ? [{ name: 'Produtos', value: m.productsCents, color: SERIES.products, display: `${brl(m.productsCents)} · ${m.productsUnits} un.` }] : []),
                   ],
                   extra: m.cancelled ? `${m.cancelled} cancelamento(s)` : undefined,
                 }))}

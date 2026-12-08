@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
 import { AuthGuard, EstablishmentId } from '../auth/auth.guard';
-import { ProfessionalDto } from './professionals.dto';
+import { ProfessionalDto, TimeOffDto } from './professionals.dto';
 import { ProfessionalsService } from './professionals.service';
 
 @Controller('professionals')
@@ -11,6 +11,21 @@ export class ProfessionalsController {
   @Get()
   list(@EstablishmentId() est: string) {
     return this.pros.list(est);
+  }
+
+  @Get('time-off')
+  listTimeOff(@EstablishmentId() est: string) {
+    return this.pros.listTimeOff(est);
+  }
+
+  @Post('time-off')
+  addTimeOff(@EstablishmentId() est: string, @Body() dto: TimeOffDto) {
+    return this.pros.addTimeOff(est, dto);
+  }
+
+  @Delete('time-off/:id')
+  removeTimeOff(@EstablishmentId() est: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.pros.removeTimeOff(est, id);
   }
 
   @Post()

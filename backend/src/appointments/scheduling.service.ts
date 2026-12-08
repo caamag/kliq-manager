@@ -43,6 +43,8 @@ export class SchedulingService {
         ...(professionalId ? { id: professionalId } : {}),
         services: { some: { serviceId } },
         shifts: { some: { weekday } },
+        // folga avulsa no dia tira o profissional da agenda
+        timeOffs: { none: { date } },
       },
       include: { shifts: { where: { weekday } } },
     });

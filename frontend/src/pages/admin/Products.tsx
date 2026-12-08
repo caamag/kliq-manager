@@ -3,7 +3,7 @@ import { AlertTriangle, Boxes, Check, Loader2, Minus, Package, PackagePlus, Penc
 import { api } from '../../lib/api'
 import type { Product, ProductSale } from '../../lib/types'
 import { addDays, brl, dayParts, todayLocal } from '../../lib/format'
-import { Alert, Modal, PageHeader, Spinner } from '../../components/ui'
+import { Alert, Modal, PageHeader, Spinner, useConfirm } from '../../components/ui'
 
 const LOW_STOCK = 3
 
@@ -19,6 +19,7 @@ export default function Products() {
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<Editing>(null)
   const [error, setError] = useState('')
+  const [confirmDialog, ask] = useConfirm()
 
   const today = todayLocal()
   const monthStart = `${today.slice(0, 7)}-01`
@@ -48,13 +49,23 @@ export default function Products() {
   const alerts = (products ?? []).filter((p) => p.stock <= LOW_STOCK)
 
   async function remove(p: Product) {
-    if (!confirm(`Remover "${p.name}"? O histórico de vendas dele também será apagado.`)) return
+    const ok = await ask({
+      title: 'Remover produto?',
+      message: <><strong className="text-noite">{p.name}</strong> sai do catálogo e o histórico de vendas dele também é apagado.</>,
+      confirmLabel: 'Remover produto',
+    })
+    if (!ok) return
     await api(`/products/${p.id}`, { method: 'DELETE' })
     load()
   }
 
   async function undo(s: ProductSale) {
-    if (!confirm(`Desfazer a venda de ${s.quantity}× ${s.productName}? As unidades voltam para o estoque.`)) return
+    const ok = await ask({
+      title: 'Desfazer venda?',
+      message: <>A venda de <strong className="text-noite">{s.quantity}× {s.productName}</strong> ({brl(s.totalCents)}) será apagada e as unidades voltam para o estoque.</>,
+      confirmLabel: 'Desfazer venda',
+    })
+    if (!ok) return
     await api(`/products/sales/${s.id}`, { method: 'DELETE' })
     load()
   }
@@ -207,6 +218,7 @@ export default function Products() {
         </>
       )}
 
+      {confirmDialog}
       <Modal
         open={editing !== null}
         title={

@@ -3,7 +3,7 @@ import { Link, Navigate } from 'react-router-dom'
 import { ArrowRight, Loader2 } from 'lucide-react'
 import { useAuth } from '../../lib/auth'
 import AuthShell from '../../components/AuthShell'
-import { Alert } from '../../components/ui'
+import { Alert, PasswordInput } from '../../components/ui'
 
 export default function Login() {
   const { establishment, login } = useAuth()
@@ -40,7 +40,7 @@ export default function Login() {
         </label>
         <label className="field-label">
           Senha
-          <input className="field" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <PasswordInput autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </label>
         {error && <Alert>{error}</Alert>}
         <button type="submit" disabled={busy} className="btn-primary mt-2 justify-between">

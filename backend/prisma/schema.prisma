@@ -101,6 +101,7 @@ model Professional {
   services     ProfessionalService[]
   shifts       WorkShift[]
   appointments Appointment[]
+  timeOffs     TimeOff[]
 }
 
 model ProfessionalService {
@@ -122,6 +123,19 @@ model WorkShift {
   endMin         Int
 
   @@unique([professionalId, weekday])
+}
+
+/// Folga avulsa: o profissional não atende neste dia (sem recorrência)
+model TimeOff {
+  id             String       @id @default(uuid())
+  professionalId String
+  professional   Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  /// data local do estabelecimento, YYYY-MM-DD
+  date           String
+  reason         String?
+  createdAt      DateTime     @default(now())
+
+  @@unique([professionalId, date])
 }
 
 enum AppointmentStatus {

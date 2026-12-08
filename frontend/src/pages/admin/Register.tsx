@@ -3,7 +3,7 @@ import { Link, Navigate } from 'react-router-dom'
 import { ArrowRight, Loader2 } from 'lucide-react'
 import { useAuth } from '../../lib/auth'
 import AuthShell from '../../components/AuthShell'
-import { Alert } from '../../components/ui'
+import { Alert, PasswordInput } from '../../components/ui'
 
 export default function Register() {
   const { establishment, register } = useAuth()
@@ -45,7 +45,7 @@ export default function Register() {
         </label>
         <label className="field-label">
           Senha
-          <input className="field" type="password" autoComplete="new-password" minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <PasswordInput autoComplete="new-password" minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} required />
           <span className="text-xs font-normal text-salvia">Pelo menos 8 caracteres.</span>
         </label>
         {error && <Alert>{error}</Alert>}

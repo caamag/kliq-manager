@@ -81,6 +81,26 @@ O `backend/Dockerfile` também é o que as plataformas de deploy (Railway, Rende
 - Datas e horários são tratados no fuso `America/Sao_Paulo`; o cliente pode agendar até 60 dias à frente.
 - Cancelar no admin libera o horário na hora.
 
+## Testes e CI
+
+Os dois apps exigem **no mínimo 80% de cobertura** (linhas, branches, funções e statements); abaixo disso o comando falha.
+
+```bash
+npm --prefix backend run test:cov    # Jest + Supertest: testes de integração da API num Postgres real
+npm --prefix frontend run test:cov   # Vitest + Testing Library: telas, componentes e libs
+```
+
+- **Backend** (`backend/test/`): sobe a API inteira e testa os endpoints contra um banco de verdade. Localmente usa um Postgres embutido temporário na porta 5434 (não toca no banco do `npm run dev`); no CI usa o serviço Postgres do GitHub Actions (`DATABASE_URL_TEST`).
+- **Frontend** (`frontend/src/**/*.test.tsx`): renderiza as telas com a API simulada (`src/test/utils.tsx`) e interage como o usuário.
+
+**GitHub Actions** (`.github/workflows/ci.yml`) roda em todo pull request e em todo push na `main`:
+
+1. Backend: build + testes com cobertura (Postgres 16 como serviço)
+2. Frontend: testes com cobertura + build (checagem de tipos e PWA)
+3. Docker: build da imagem da API (o mesmo `Dockerfile` usado no deploy)
+
+Os relatórios de cobertura e o `dist` do frontend ficam como artefatos da execução por 7 dias.
+
 ## Padrão de marca: abertura e entradas
 
 **Abertura (`frontend/src/components/brand/BrandIntro.tsx` + `brand-intro.css`)** — padrão para todos os produtos Kliq:

@@ -3,6 +3,8 @@
  * Paleta validada (CVD ok): serviços #2E7D1A · produtos #87C53A. O verde-folha tem pouco contraste
  * com o branco, por isso todo gráfico traz legenda, valores visíveis e tabela/tooltip.
  */
+import { Check, ChevronDown } from 'lucide-react'
+import { useMediaQuery } from './ui'
 import { useState, type ReactNode } from 'react'
 
 export const SERIES = { services: '#2E7D1A', products: '#87C53A' }
@@ -20,12 +22,53 @@ export function Legend({ items }: { items: { label: string; color: string }[] })
   )
 }
 
+/**
+ * Legenda que filtra: cada série é um botão "chip" que liga/desliga.
+ * Visual de controle (borda, check, hover) para deixar claro que é clicável; sempre sobra pelo menos uma série.
+ */
+export function SeriesToggle({ items, value, onChange }: {
+  items: { key: string; label: string; color: string }[]
+  value: string[]
+  onChange: (next: string[]) => void
+}) {
+  return (
+    <div role="group" aria-label="Filtrar séries do gráfico" className="flex flex-wrap items-center gap-2">
+      {items.map((i) => {
+        const on = value.includes(i.key)
+        const last = on && value.length === 1
+        return (
+          <button
+            key={i.key}
+            type="button"
+            aria-pressed={on}
+            title={last ? 'Pelo menos uma série fica visível' : on ? `Esconder ${i.label.toLowerCase()}` : `Mostrar ${i.label.toLowerCase()}`}
+            onClick={() => !last && onChange(on ? value.filter((k) => k !== i.key) : items.filter((x) => x.key === i.key || value.includes(x.key)).map((x) => x.key))}
+            className={`group inline-flex min-h-[36px] cursor-pointer items-center gap-2 rounded-full border-[1.5px] py-1 pl-1.5 pr-3.5 text-sm font-semibold transition active:scale-[.97] ${
+              on ? 'border-noite/15 bg-white text-noite shadow-card hover:border-noite/35' : 'border-dashed border-borda-forte bg-transparent text-salvia hover:border-ardosia hover:text-ardosia'
+            } ${last ? 'cursor-default' : ''}`}
+          >
+            <span
+              className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 transition"
+              style={on ? { background: i.color, borderColor: i.color } : { borderColor: i.color }}
+            >
+              <Check size={13} strokeWidth={3.2} className={`transition ${on ? 'text-white' : 'text-transparent group-hover:text-current'}`} />
+            </span>
+            {i.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 type StackPoint = { label: string; total: string; parts: { value: number; color: string; name: string; display: string }[]; extra?: string }
 
 /** Barras empilhadas verticais com rótulo de total em cima e tooltip ao passar o mouse/tocar */
 export function StackedBars({ data, height = 240 }: { data: StackPoint[]; height?: number }) {
   const [hover, setHover] = useState<number | null>(null)
+  const wide = useMediaQuery('(min-width: 640px)')
   const max = Math.max(1, ...data.map((d) => d.parts.reduce((s, p) => s + p.value, 0)))
+  if (!wide) return <StackedRows data={data} max={max} />
   return (
     <div className="relative">
       <div className="relative flex items-end gap-2 border-b border-borda sm:gap-4" style={{ height }}>
@@ -84,6 +127,53 @@ export function StackedBars({ data, height = 240 }: { data: StackPoint[]; height
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * Versão celular das barras empilhadas: uma linha por mês (barra horizontal + total),
+ * que cabe em qualquer largura. Tocar na linha abre o detalhe logo abaixo.
+ */
+function StackedRows({ data, max }: { data: StackPoint[]; max: number }) {
+  const [open, setOpen] = useState<number | null>(null)
+  return (
+    <ul className="flex flex-col gap-1">
+      {data.map((d, i) => {
+        const sum = d.parts.reduce((s, p) => s + p.value, 0)
+        const isOpen = open === i
+        return (
+          <li key={d.label} className={`rounded-xl transition ${isOpen ? 'bg-nevoa' : ''}`}>
+            <button
+              type="button"
+              aria-expanded={isOpen}
+              aria-label={`${d.label}: ${d.total}. ${d.parts.map((p) => `${p.name} ${p.display}`).join(', ')}`}
+              onClick={() => setOpen(isOpen ? null : i)}
+              className="grid min-h-[44px] w-full grid-cols-[38px_minmax(0,1fr)_auto_16px] items-center gap-2.5 px-2 text-left"
+            >
+              <span className="text-xs font-semibold capitalize text-ardosia">{d.label}</span>
+              <span className="flex h-3.5 gap-[2px] overflow-hidden rounded-r-[4px]" style={{ width: `${Math.max(2, (sum / max) * 100)}%` }}>
+                {d.parts.map((p) => (
+                  <span key={p.name} className="block h-full" style={{ width: `${sum ? (p.value / sum) * 100 : 0}%`, background: p.color, minWidth: p.value ? 2 : 0 }} />
+                ))}
+              </span>
+              <span className="whitespace-nowrap text-right text-xs font-semibold">{d.total}</span>
+              <ChevronDown size={15} className={`text-salvia transition ${isOpen ? 'rotate-180' : ''}`} />
+            </button>
+            {isOpen && (
+              <div className="flex flex-col gap-1 px-3 pb-3 pt-0.5 text-xs">
+                {d.parts.map((p) => (
+                  <p key={p.name} className="flex items-center justify-between gap-3 text-ardosia">
+                    <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-[2px]" style={{ background: p.color }} />{p.name}</span>
+                    <span className="font-semibold text-noite">{p.display}</span>
+                  </p>
+                ))}
+                {d.extra && <p className="text-ardosia">{d.extra}</p>}
+              </div>
+            )}
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 

@@ -3,5 +3,7 @@ dist/
 dev-dist/
 .env
 .pgdata/
+coverage/
+*.tsbuildinfo
 *.log
 .DS_Store

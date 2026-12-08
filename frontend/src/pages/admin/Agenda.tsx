@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Loader2, Phone, Plus, X } from 'lucide-react
 import { api } from '../../lib/api'
 import type { Appointment, Professional, Service } from '../../lib/types'
 import { EMAIL_RE, addDays, brl, longDate, maskPhone, onlyDigits, todayLocal, weekdayOf } from '../../lib/format'
-import { Alert, Avatar, EmptyState, Modal, PageHeader, Spinner } from '../../components/ui'
+import { Alert, Avatar, EmptyState, Modal, PageHeader, Spinner, useConfirm } from '../../components/ui'
 
 export default function Agenda() {
   const [date, setDate] = useState(todayLocal)
@@ -14,6 +14,7 @@ export default function Agenda() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [creating, setCreating] = useState(false)
+  const [confirmDialog, ask] = useConfirm()
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -48,7 +49,12 @@ export default function Agenda() {
   }, [pros, working, appts])
 
   async function cancel(a: Appointment) {
-    if (!confirm(`Cancelar o agendamento de ${a.customerName} às ${a.start}? O horário volta a ficar livre.`)) return
+    const ok = await ask({
+      title: 'Cancelar agendamento?',
+      message: <>O agendamento de <strong className="text-noite">{a.customerName}</strong> às {a.start} será cancelado e o horário volta a ficar livre.</>,
+      confirmLabel: 'Cancelar agendamento',
+    })
+    if (!ok) return
     await api(`/appointments/${a.id}/cancel`, { method: 'PATCH' })
     load()
   }
@@ -140,6 +146,7 @@ export default function Agenda() {
         </div>
       )}
 
+      {confirmDialog}
       <Modal open={creating} title="Novo agendamento" onClose={() => setCreating(false)}>
         {creating && (
           <NewAppointment
