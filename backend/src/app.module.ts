@@ -10,12 +10,13 @@ import { PublicModule } from './public/public.module';
 import { ProductsModule } from './products/products.module';
 import { ReportsModule } from './reports/reports.module';
 import { HealthController } from './health.controller';
+import { jwtSecret } from './common/jwt-secret';
 
 @Module({
   imports: [
     JwtModule.register({
       global: true,
-      secret: process.env.JWT_SECRET ?? 'dev-secret-local',
+      secret: jwtSecret(),
       signOptions: { expiresIn: '7d' },
     }),
     PrismaModule,
