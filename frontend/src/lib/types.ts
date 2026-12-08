@@ -107,3 +107,6 @@ export type PublicInfo = {
   services: Omit<Service, 'active'>[]
   professionals: { id: string; name: string; serviceIds: string[]; weekdays: number[] }[]
 }
+
+/** Folga avulsa de um profissional (um dia, sem recorrência) */
+export type TimeOff = { id: string; professionalId: string; professionalName: string; date: string; reason: string | null }

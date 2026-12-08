@@ -1,10 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { authHandlers, mockApi, professionals, renderApp, services, status } from '../../test/utils'
+import { addDays, weekdayOf } from '../../lib/format'
+import { authHandlers, confirmDialog, mockApi, professionals, renderApp, services, status, today, wideScreen } from '../../test/utils'
 
-function mockTeam(over: { pros?: unknown[]; svcs?: unknown[]; putPro?: () => unknown } = {}) {
+function mockTeam(over: { pros?: unknown[]; svcs?: unknown[]; putPro?: () => unknown; timeOff?: unknown[]; addOff?: (c: { body: unknown }) => unknown } = {}) {
   return mockApi([
     ...authHandlers,
+    { path: '/professionals/time-off', reply: () => over.timeOff ?? [] },
+    { method: 'POST', path: '/professionals/time-off', reply: over.addOff ?? ((c) => ({ id: 'off-new', ...(c.body as object) })) },
+    { method: 'DELETE', path: /^\/professionals\/time-off\//, reply: () => ({ deleted: true }) },
     { path: '/services', reply: () => over.svcs ?? services },
     { path: '/professionals', reply: () => over.pros ?? professionals },
     { method: 'POST', path: '/services', reply: (c) => ({ id: 'svc-new', ...(c.body as object) }) },
@@ -77,12 +81,16 @@ describe('Equipe e serviços', () => {
 
   it('remove serviço (com histórico vira inativo) e profissional', async () => {
     const { calls } = mockTeam()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
-    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
     const { user } = renderApp('/admin/equipe')
     await user.click(await screen.findByRole('button', { name: 'Remover Corte masculino' }))
-    await waitFor(() => expect(alertSpy).toHaveBeenCalled())
+    await confirmDialog(user, 'Remover serviço')
+    expect(await screen.findByText(/foi desativado em vez de apagado/)).toBeInTheDocument()
+    // voltar não remove nada
     await user.click(screen.getByRole('button', { name: 'Remover Diego Santos' }))
+    await confirmDialog(user, 'Voltar')
+    expect(calls.some((c) => c.method === 'DELETE' && c.path === '/professionals/pro-2')).toBe(false)
+    await user.click(screen.getByRole('button', { name: 'Remover Diego Santos' }))
+    await confirmDialog(user, 'Remover profissional')
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.path === '/professionals/pro-2')).toBe(true))
   })
 
@@ -143,5 +151,61 @@ describe('Equipe e serviços', () => {
     mockTeam()
     renderApp('/admin/servicos')
     expect(await screen.findByText('O que você oferece e quem faz')).toBeInTheDocument()
+  })
+})
+
+describe('Folgas avulsas', () => {
+  const offs = [
+    { id: 'off-1', professionalId: 'pro-1', professionalName: 'Rafael Oliveira', date: today, reason: 'Consulta médica' },
+    { id: 'off-2', professionalId: 'pro-2', professionalName: 'Diego Santos', date: addDays(today, 3), reason: null },
+  ]
+
+  it('lista as próximas folgas e marca quem está de folga hoje', async () => {
+    mockTeam({ timeOff: offs })
+    renderApp('/admin/equipe')
+    expect(await screen.findByText('Próximas folgas')).toBeInTheDocument()
+    expect(screen.getByText('Hoje · Consulta médica')).toBeInTheDocument()
+    expect(screen.getByText('De folga hoje')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: `Desmarcar folga de Diego Santos em ${offs[1].date}` })).toBeInTheDocument()
+  })
+
+  it('marca uma folga para um dia específico', async () => {
+    const { calls } = mockTeam()
+    const { user } = renderApp('/admin/equipe')
+    expect(await screen.findByText(/Nenhuma folga marcada/)).toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('Profissional'), 'pro-2')
+    // Diego só trabalha seg–qua: um domingo mostra o aviso
+    const sunday = [1, 2, 3, 4, 5, 6, 7].map((n) => addDays(today, n)).find((d) => weekdayOf(d) === 0)!
+    const day = screen.getByLabelText('Dia da folga')
+    await user.clear(day)
+    await user.type(day, sunday)
+    expect(screen.getByText(/já não trabalha neste dia/)).toBeInTheDocument()
+    await user.type(screen.getByLabelText(/Motivo/), '  Curso ')
+    await user.click(screen.getByRole('button', { name: /Marcar folga/ }))
+    expect(await screen.findByText(/Folga marcada para/)).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'POST' && c.path === '/professionals/time-off')!.body).toEqual({ professionalId: 'pro-2', date: sunday, reason: 'Curso' })
+  })
+
+  it('mostra o motivo quando a folga é recusada e desmarca folga', async () => {
+    const { calls } = mockTeam({ timeOff: offs, addOff: () => status(409, { message: 'Há 2 agendamento(s) confirmado(s) com este profissional neste dia.' }) })
+    const { user } = renderApp('/admin/equipe')
+    await user.click(await screen.findByRole('button', { name: /Marcar folga/ }))
+    expect(await screen.findByText(/Há 2 agendamento/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: `Desmarcar folga de Rafael Oliveira em ${today}` }))
+    await confirmDialog(user, 'Desmarcar folga')
+    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.path === '/professionals/time-off/off-1')).toBe(true))
+  })
+})
+
+describe('Equipe e serviços no desktop', () => {
+  it('mostra a matriz e a escala em tabela e liga serviço pelo quadrado', async () => {
+    wideScreen()
+    const { calls } = mockTeam()
+    const { user } = renderApp('/admin/equipe')
+    expect(await screen.findByText(/Clique num quadrado/)).toBeInTheDocument()
+    expect(screen.getAllByRole('table').length).toBeGreaterThanOrEqual(2)
+    await user.click(screen.getByRole('button', { name: 'Diego Santos não faz Barba' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT' && c.path === '/professionals/pro-2')).toBe(true))
   })
 })

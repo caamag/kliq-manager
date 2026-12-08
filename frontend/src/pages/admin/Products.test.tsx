@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { authHandlers, mockApi, renderApp, status, today } from '../../test/utils'
+import { authHandlers, confirmDialog, mockApi, renderApp, status, today } from '../../test/utils'
 
 const products = [
   { id: 'p1', name: 'Pomada modeladora', description: 'Fixação média', priceCents: 4500, stock: 18 },
@@ -89,7 +89,6 @@ describe('Produtos', () => {
 
   it('cria, edita, remove produto e desfaz venda', async () => {
     const { calls } = mockProducts()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     const { user } = renderApp('/admin/produtos')
 
     await user.click(await screen.findByRole('button', { name: /Novo produto/ }))
@@ -113,9 +112,13 @@ describe('Produtos', () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'PUT' && c.path === '/products/p1')).toBe(true))
 
     await user.click(screen.getByRole('button', { name: 'Remover Cera matte' }))
+    await confirmDialog(user, 'Remover produto')
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.path === '/products/p3')).toBe(true))
 
     await user.click(screen.getByRole('button', { name: 'Desfazer venda de Pomada modeladora' }))
+    expect(await screen.findByRole('heading', { name: 'Desfazer venda?' })).toBeInTheDocument()
+    expect(screen.getByText('2× Pomada modeladora')).toBeInTheDocument()
+    await confirmDialog(user, 'Desfazer venda')
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.path === '/products/sales/s1')).toBe(true))
   })
 

@@ -1,8 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { toHHMM, toMin } from '../common/time';
-import { ProfessionalDto } from './professionals.dto';
+import { isValidDate, nowLocal, toHHMM, toMin } from '../common/time';
+import { ProfessionalDto, TimeOffDto } from './professionals.dto';
 
 export const MAX_PROFESSIONALS = 5;
 
@@ -17,6 +17,14 @@ const serialize = (p: Full) => ({
   active: p.active,
   serviceIds: p.services.map((s) => s.serviceId),
   shifts: p.shifts.map((s) => ({ weekday: s.weekday, start: toHHMM(s.startMin), end: toHHMM(s.endMin) })),
+});
+
+const serializeTimeOff = (t: { id: string; professionalId: string; date: string; reason: string | null; professional: { name: string } }) => ({
+  id: t.id,
+  professionalId: t.professionalId,
+  professionalName: t.professional.name,
+  date: t.date,
+  reason: t.reason,
 });
 
 @Injectable()
@@ -68,6 +76,43 @@ export class ProfessionalsService {
   async remove(establishmentId: string, id: string) {
     await this.ensure(establishmentId, id);
     await this.prisma.professional.delete({ where: { id } });
+    return { deleted: true };
+  }
+
+  /** Folgas avulsas de hoje em diante */
+  async listTimeOff(establishmentId: string) {
+    const list = await this.prisma.timeOff.findMany({
+      where: { professional: { establishmentId }, date: { gte: nowLocal().date } },
+      include: { professional: { select: { name: true } } },
+      orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
+    });
+    return list.map(serializeTimeOff);
+  }
+
+  async addTimeOff(establishmentId: string, dto: TimeOffDto) {
+    await this.ensure(establishmentId, dto.professionalId);
+    if (!isValidDate(dto.date)) throw new BadRequestException('Data inválida.');
+    if (dto.date < nowLocal().date) throw new BadRequestException('Escolha hoje ou uma data futura.');
+    const exists = await this.prisma.timeOff.findUnique({ where: { professionalId_date: { professionalId: dto.professionalId, date: dto.date } } });
+    if (exists) throw new ConflictException('Este profissional já tem folga marcada neste dia.');
+    // Não deixa clientes sem atendimento: os agendamentos do dia precisam ser resolvidos antes
+    const booked = await this.prisma.appointment.count({ where: { professionalId: dto.professionalId, date: dto.date, status: 'CONFIRMED' } });
+    if (booked) {
+      throw new ConflictException(
+        `Há ${booked} agendamento(s) confirmado(s) com este profissional neste dia. Cancele-os na agenda antes de marcar a folga.`,
+      );
+    }
+    const t = await this.prisma.timeOff.create({
+      data: { professionalId: dto.professionalId, date: dto.date, reason: dto.reason?.trim() || null },
+      include: { professional: { select: { name: true } } },
+    });
+    return serializeTimeOff(t);
+  }
+
+  async removeTimeOff(establishmentId: string, id: string) {
+    const t = await this.prisma.timeOff.findFirst({ where: { id, professional: { establishmentId } } });
+    if (!t) throw new NotFoundException('Folga não encontrada.');
+    await this.prisma.timeOff.delete({ where: { id } });
     return { deleted: true };
   }
 

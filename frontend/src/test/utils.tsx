@@ -55,6 +55,20 @@ export function renderApp(route: string, { loggedIn = true } = {}) {
   return { user, ...utils }
 }
 
+/** Simula tela larga (tablet/desktop): as media queries de largura mínima passam a casar */
+export function wideScreen() {
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (q: string) => ({ matches: /min-width/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false }) as unknown as MediaQueryList,
+  )
+}
+
+/** Responde à confirmação personalizada (useConfirm) clicando no botão de confirmar */
+export async function confirmDialog(user: { click: (el: Element) => Promise<void> }, label: string | RegExp) {
+  const { screen, within } = await import('@testing-library/react')
+  const dialog = within(await screen.findByRole('dialog'))
+  await user.click(dialog.getByRole('button', { name: label }))
+}
+
 // ===== Dados de exemplo =====
 export const today = todayLocal()
 

@@ -32,13 +32,41 @@ describe('Resultados', () => {
     expect(screen.getByText('Cera matte')).toBeInTheDocument()
     expect(screen.getByText('Sex')).toBeInTheDocument()
 
-    fireEvent.mouseEnter(screen.getByRole('button', { name: /^jul:/ }))
-    expect(screen.getByRole('tooltip')).toHaveTextContent('2 cancelamento(s)')
+    // no celular (jsdom não casa a media query) o gráfico vira linhas que abrem o detalhe ao tocar
+    await user.click(screen.getByRole('button', { name: /^jul:/ }))
+    expect(screen.getByRole('button', { name: /^jul:/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('2 cancelamento(s)')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^jul:/ }))
+    expect(screen.queryByText('2 cancelamento(s)')).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Ver tabela/ }))
     expect(screen.getByRole('columnheader', { name: 'Atendimentos' })).toBeInTheDocument()
     expect(screen.getByText('julho')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Ver gráfico/ }))
+  })
+
+  it('filtra serviços e produtos clicando nas séries', async () => {
+    mockApi([...authHandlers, { path: '/reports', reply: () => report }])
+    const { user } = renderApp('/admin/resultados')
+    const servicos = await screen.findByRole('button', { name: 'Serviços', pressed: true })
+    const produtos = screen.getByRole('button', { name: 'Produtos', pressed: true })
+
+    await user.click(produtos)
+    expect(produtos).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: /^jul:/ }).getAttribute('aria-label')).not.toMatch(/Produtos/)
+    // a última série visível não pode ser desligada
+    await user.click(servicos)
+    expect(servicos).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(screen.getByRole('button', { name: /Ver tabela/ }))
+    expect(screen.queryByRole('columnheader', { name: 'Produtos' })).not.toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Serviços' })).toBeInTheDocument()
+
+    // liga produtos e desliga serviços
+    await user.click(produtos)
+    await user.click(servicos)
+    expect(screen.queryByRole('columnheader', { name: 'Atendimentos' })).not.toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Unid. vendidas' })).toBeInTheDocument()
   })
 
   it('troca o período e mostra estados vazios', async () => {

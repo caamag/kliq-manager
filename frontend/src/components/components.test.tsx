@@ -2,7 +2,9 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import BrandIntro from './brand/BrandIntro'
 import { HBarList, Heatmap, Legend, StackedBars } from './charts'
-import { Alert, EmptyState, Modal, Spinner } from './ui'
+import { Alert, EmptyState, Modal, PasswordInput, Spinner, useConfirm } from './ui'
+import { wideScreen } from '../test/utils'
+import userEvent from '@testing-library/user-event'
 
 describe('BrandIntro', () => {
   it('mostra o produto embaixo e chama onReveal/onDone no tempo certo', () => {
@@ -73,6 +75,7 @@ describe('charts', () => {
   ]
 
   it('StackedBars mostra tooltip ao passar o mouse, focar e tocar', () => {
+    wideScreen()
     render(<StackedBars data={data} />)
     const bar = screen.getByRole('button', { name: /jul: R\$ 10/ })
     fireEvent.mouseEnter(bar)
@@ -86,6 +89,17 @@ describe('charts', () => {
     expect(screen.getByRole('tooltip')).toBeInTheDocument()
     fireEvent.click(bar)
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('StackedBars no celular vira linhas que abrem o detalhe', () => {
+    render(<StackedBars data={data} />)
+    const row = screen.getByRole('button', { name: /jul: R\$ 10/ })
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    fireEvent.click(row)
+    expect(row).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('2 cancelamentos')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /ago: R\$ 0/ }))
+    expect(screen.queryByText('2 cancelamentos')).not.toBeInTheDocument()
   })
 
   it('HBarList, Legend e Heatmap', () => {
@@ -107,5 +121,42 @@ describe('charts', () => {
     expect(screen.getByText('2×')).toBeInTheDocument()
     expect(screen.getByText('4×')).toBeInTheDocument()
     expect(screen.getByTitle('Ana não fez Nada')).toBeInTheDocument()
+  })
+})
+
+describe('formulários e confirmação', () => {
+  it('PasswordInput mostra e oculta a senha', async () => {
+    const user = userEvent.setup()
+    render(<label>Senha<PasswordInput defaultValue="segredo" /></label>)
+    const input = screen.getByLabelText('Senha')
+    expect(input).toHaveAttribute('type', 'password')
+    await user.click(screen.getByRole('button', { name: 'Mostrar senha' }))
+    expect(input).toHaveAttribute('type', 'text')
+    await user.click(screen.getByRole('button', { name: 'Ocultar senha' }))
+    expect(input).toHaveAttribute('type', 'password')
+  })
+
+  it('useConfirm resolve true ao confirmar e false ao voltar ou fechar', async () => {
+    const user = userEvent.setup()
+    const results: boolean[] = []
+    function Demo() {
+      const [dialog, ask] = useConfirm()
+      return (
+        <>
+          <button type="button" onClick={async () => results.push(await ask({ title: 'Apagar?', message: 'Some de vez.', confirmLabel: 'Apagar' }))}>abrir</button>
+          <button type="button" onClick={async () => results.push(await ask({ title: 'Salvar?', message: 'Ok?', confirmLabel: 'Salvar', tone: 'default' }))}>abrir2</button>
+          {dialog}
+        </>
+      )
+    }
+    render(<Demo />)
+    await user.click(screen.getByText('abrir'))
+    expect(screen.getByRole('heading', { name: 'Apagar?' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Apagar' }))
+    await user.click(screen.getByText('abrir'))
+    await user.click(screen.getByRole('button', { name: 'Voltar' }))
+    await user.click(screen.getByText('abrir2'))
+    await user.click(screen.getByRole('button', { name: 'Fechar' }))
+    expect(results).toEqual([true, false, false])
   })
 })

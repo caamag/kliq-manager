@@ -8,7 +8,7 @@ import { CalendarCheck, Check, TrendingUp } from 'lucide-react'
  */
 export default function AuthShell({ title, subtitle, children, footer }: { title: string; subtitle: string; children: ReactNode; footer: ReactNode }) {
   return (
-    <main className="relative flex min-h-svh items-center justify-center overflow-hidden bg-noite px-4 py-8 sm:py-12">
+    <main className="relative flex min-h-svh items-stretch justify-center overflow-hidden bg-noite sm:items-center sm:px-4 sm:py-12">
       {/* Fundo: bolhas e brilho verde como no site */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
         <div className="absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-floresta/40 blur-[120px]" />
@@ -19,9 +19,10 @@ export default function AuthShell({ title, subtitle, children, footer }: { title
         <div className="absolute bottom-[20%] right-[6%] h-10 w-10 rounded-full bg-white/[.05]" />
       </div>
 
-      <div className="animate-fade-up relative grid w-full max-w-[1100px] overflow-hidden rounded-[32px] bg-musgo shadow-[0_40px_100px_-30px_rgba(0,0,0,.6)] lg:min-h-[640px] lg:grid-cols-[1.1fr_1fr]">
+      {/* No celular ocupa a tela inteira (sem cartão); do tablet em diante vira o cartão dividido */}
+      <div className="animate-fade-up relative grid min-h-svh w-full max-w-[1100px] grid-rows-[auto_1fr] overflow-hidden bg-musgo sm:min-h-0 sm:rounded-[32px] sm:shadow-[0_40px_100px_-30px_rgba(0,0,0,.6)] lg:min-h-[640px] lg:grid-cols-[1.1fr_1fr] lg:grid-rows-1">
         {/* Lado claro com ilustração */}
-        <section className="bg-kliq relative flex flex-col justify-between gap-8 overflow-hidden p-7 sm:p-10 lg:rounded-r-none">
+        <section className="bg-kliq relative flex flex-col justify-between gap-6 overflow-hidden px-6 pb-12 pt-[max(1.5rem,env(safe-area-inset-top))] sm:gap-8 sm:p-10 lg:rounded-r-none">
           <img src="/logos/kliq-manager-sem-fundo-colorido.svg" alt="kliq manager" className="enter-down relative z-10 h-9 w-auto self-start sm:h-10" />
           <Illustration />
           <div className="relative z-10 hidden max-w-sm flex-col gap-2 lg:flex">
@@ -33,7 +34,7 @@ export default function AuthShell({ title, subtitle, children, footer }: { title
         </section>
 
         {/* Lado escuro com o formulário */}
-        <section className="on-dark relative z-10 flex flex-col justify-center gap-7 bg-musgo px-6 py-9 text-white sm:px-12 lg:pl-6 lg:pr-14">
+        <section className="on-dark relative z-10 -mt-7 flex flex-col justify-start gap-7 rounded-t-[28px] bg-musgo px-6 pb-[max(2.25rem,env(safe-area-inset-bottom))] pt-9 text-white sm:mt-0 sm:justify-center sm:rounded-none sm:px-12 sm:py-9 lg:pl-6 lg:pr-14">
           {/* Curva orgânica que avança sobre o lado claro (só no desktop) */}
           <svg aria-hidden="true" className="absolute right-[calc(100%-1px)] top-0 hidden h-full w-[110px] lg:block" viewBox="0 0 110 640" preserveAspectRatio="none">
             <path d="M80 0C22 92 88 170 64 270C38 380 110 430 82 530C68 580 36 610 44 640H110V0Z" fill="#1D302C" />

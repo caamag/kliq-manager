@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { addDays, longDate } from '../../lib/format'
-import { appointment, authHandlers, mockApi, professionals, renderApp, services, today } from '../../test/utils'
+import { appointment, authHandlers, mockApi, professionals, renderApp, services, today, confirmDialog } from '../../test/utils'
 
 function mockAgenda(over: { appts?: unknown[]; pros?: unknown[]; svcs?: unknown[] } = {}) {
   return mockApi([
@@ -18,7 +18,6 @@ function mockAgenda(over: { appts?: unknown[]; pros?: unknown[]; svcs?: unknown[
 describe('Agenda', () => {
   it('mostra métricas, colunas por profissional e cancela', async () => {
     const { calls } = mockAgenda()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     const { user } = renderApp('/admin')
 
     expect(await screen.findByRole('heading', { name: longDate(today) })).toBeInTheDocument()
@@ -27,6 +26,7 @@ describe('Agenda', () => {
     expect(screen.getByText('Rafael Oliveira')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Cancelar/ }))
+    await confirmDialog(user, 'Cancelar agendamento')
     await waitFor(() => expect(calls.some((c) => c.method === 'PATCH' && c.path === '/appointments/appt-1/cancel')).toBe(true))
   })
 

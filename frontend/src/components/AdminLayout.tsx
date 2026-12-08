@@ -29,6 +29,13 @@ export default function AdminLayout() {
   const location = useLocation()
 
   useEffect(() => setMenuOpen(false), [location.pathname])
+  // Menu aberto no celular: trava a rolagem da página por trás
+  useEffect(() => {
+    document.body.style.overflow = menuOpen ? 'hidden' : ''
+    return () => {
+      document.body.style.overflow = ''
+    }
+  }, [menuOpen])
 
   if (!loading && !establishment) return <Navigate to="/admin/login" replace />
 
@@ -42,7 +49,7 @@ export default function AdminLayout() {
       {showIntro && <BrandIntro product="manager" onReveal={() => setReady(true)} onDone={finishIntro} />}
       <div className="bg-kliq flex min-h-svh flex-col lg:flex-row">
         {/* Barra superior no celular */}
-        <div className="sticky top-0 z-30 flex items-center justify-between bg-noite px-4 py-3 lg:hidden">
+        <div className="sticky top-0 z-40 flex h-[68px] items-center justify-between bg-noite px-4 lg:hidden">
           <img src="/logos/kliq-manager-sem-fundo-para-fundos-escuros.svg" alt="kliq manager" className="h-8 w-auto" />
           <button
             type="button"
@@ -59,7 +66,7 @@ export default function AdminLayout() {
         <nav
           id="admin-nav"
           aria-label="Menu do admin"
-          className={`${menuOpen ? 'flex' : 'hidden'} z-20 flex-col gap-8 bg-noite px-4 pb-6 pt-2 text-white lg:sticky lg:top-0 lg:flex lg:h-svh lg:w-[272px] lg:shrink-0 lg:pt-7`}
+          className={`${menuOpen ? 'flex' : 'hidden'} z-40 flex-col gap-8 bg-noite px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 text-white max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-[68px] max-lg:overflow-y-auto lg:sticky lg:top-0 lg:flex lg:h-svh lg:w-[272px] lg:shrink-0 lg:pt-7`}
         >
           <img
             src="/logos/kliq-manager-sem-fundo-para-fundos-escuros.svg"

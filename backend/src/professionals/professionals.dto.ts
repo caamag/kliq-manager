@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
-import { TIME_RE } from '../common/time';
+import { DATE_RE, TIME_RE } from '../common/time';
 
 export class ShiftDto {
   @IsInt() @Min(0) @Max(6)
@@ -35,4 +35,15 @@ export class ProfessionalDto {
   @ValidateNested({ each: true })
   @Type(() => ShiftDto)
   shifts: ShiftDto[];
+}
+
+export class TimeOffDto {
+  @IsUUID('4')
+  professionalId: string;
+
+  @Matches(DATE_RE, { message: 'Data inválida.' })
+  date: string;
+
+  @IsOptional() @IsString() @MaxLength(80)
+  reason?: string;
 }
