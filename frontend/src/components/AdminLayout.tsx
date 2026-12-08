@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
-import { Building2, CalendarDays, Clock, LogOut, Menu, QrCode, Scissors, Users, X } from 'lucide-react'
+import { BarChart3, Building2, CalendarDays, Clock, LogOut, Menu, Package, QrCode, Users, X } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import BrandIntro from './brand/BrandIntro'
 import { Avatar, Spinner } from './ui'
 
 const NAV = [
   { to: '/admin', label: 'Agenda', icon: CalendarDays, end: true },
-  { to: '/admin/servicos', label: 'Serviços', icon: Scissors },
-  { to: '/admin/profissionais', label: 'Profissionais', icon: Users },
+  { to: '/admin/equipe', label: 'Equipe e serviços', icon: Users },
+  { to: '/admin/produtos', label: 'Produtos', icon: Package },
+  { to: '/admin/resultados', label: 'Resultados', icon: BarChart3 },
   { to: '/admin/funcionamento', label: 'Funcionamento', icon: Clock },
   { to: '/admin/link', label: 'Link e QR code', icon: QrCode },
   { to: '/admin/estabelecimento', label: 'Estabelecimento', icon: Building2 },

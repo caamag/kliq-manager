@@ -92,7 +92,7 @@ export default function Agenda() {
         <Spinner />
       ) : !pros.length || !services.length ? (
         <EmptyState title="Vamos montar a sua agenda">
-          Cadastre seus <Link to="/admin/servicos">serviços</Link> e <Link to="/admin/profissionais">profissionais</Link> para começar a
+          Cadastre seus <Link to="/admin/equipe">serviços e profissionais</Link> para começar a
           receber agendamentos.
         </EmptyState>
       ) : !columns.length ? (
