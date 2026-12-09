@@ -124,7 +124,7 @@ export default function Agenda() {
                       <span className={`rounded-full px-2.5 py-0.5 ${a.status === 'CANCELLED' ? 'bg-white text-ardosia line-through' : 'bg-lima text-noite'}`}>
                         {a.start} – {a.end}
                       </span>
-                      <span className="text-floresta">{a.status === 'CANCELLED' ? 'Cancelado' : brl(a.priceCents)}</span>
+                      <span className="text-floresta">{a.status === 'CANCELLED' ? (a.cancelledByCustomer ? 'Cancelado pelo cliente' : 'Cancelado') : brl(a.priceCents)}</span>
                     </div>
                     <span className="font-semibold">{a.customerName}</span>
                     <span className="text-sm text-ardosia">{a.service.name} · {a.code}</span>
