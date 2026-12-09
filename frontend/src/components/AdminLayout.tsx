@@ -3,7 +3,7 @@ import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { BarChart3, Building2, CalendarDays, Clock, LogOut, Menu, Package, QrCode, Users, X } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import BrandIntro from './brand/BrandIntro'
-import { Avatar, Spinner } from './ui'
+import { Avatar, Spinner, useScrollLock } from './ui'
 
 const NAV = [
   { to: '/admin', label: 'Agenda', icon: CalendarDays, end: true },
@@ -30,16 +30,12 @@ export default function AdminLayout() {
 
   useEffect(() => setMenuOpen(false), [location.pathname])
   // Menu aberto no celular: trava a rolagem do documento inteiro por trás e fecha com Esc
+  useScrollLock(menuOpen)
   useEffect(() => {
     if (!menuOpen) return
-    const html = document.documentElement
-    html.classList.add('menu-lock')
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false)
     window.addEventListener('keydown', onKey)
-    return () => {
-      html.classList.remove('menu-lock')
-      window.removeEventListener('keydown', onKey)
-    }
+    return () => window.removeEventListener('keydown', onKey)
   }, [menuOpen])
 
   if (!loading && !establishment) return <Navigate to="/admin/login" replace />

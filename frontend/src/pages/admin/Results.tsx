@@ -72,7 +72,7 @@ export default function Results() {
             <div className="tile col-span-2 bg-noite text-white lg:col-span-1">
               <span className="tile-icon bg-musgo text-lima"><Wallet size={18} /></span>
               <span className="text-sm font-medium text-salvia-clara">Faturamento total</span>
-              <span className="font-display text-3xl font-bold text-lima">{brl(data.totals.revenueCents)}</span>
+              <span className="tile-value text-lima">{brl(data.totals.revenueCents)}</span>
               {growth !== null && (
                 <span className="flex items-center gap-1 text-xs text-salvia-clara">
                   {growth >= 0 ? <ArrowUpRight size={14} className="text-lima" /> : <ArrowDownRight size={14} className="text-[#F4A38C]" />}

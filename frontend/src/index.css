@@ -68,7 +68,14 @@
   .on-dark a { @apply text-lima hover:text-white; }
 
   /* Bloco de métricas (tom pastel da marca + ícone) */
-  .tile { @apply flex flex-col gap-2 rounded-[20px] p-5; }
+  .tile { @apply flex min-w-0 flex-col gap-2 rounded-[20px] p-4 sm:p-5; container-type: inline-size; }
+  /* Valor do bloco: a fonte acompanha a largura do card (cqi), então valores altos cabem sem vazar.
+     Se ainda assim não couber, quebra entre "R$" e o número e, em último caso, no meio. */
+  .tile-value {
+    @apply font-display font-bold leading-tight;
+    font-size: clamp(1.05rem, 11cqi, 1.875rem);
+    overflow-wrap: anywhere;
+  }
   .tile-icon { @apply inline-flex h-10 w-10 items-center justify-center rounded-xl; }
 }
 
@@ -129,5 +136,7 @@ dialog.modal[open] { opacity: 1; animation: modal-up .28s cubic-bezier(.2,.8,.2,
    "clip" não cria contêiner de rolagem, então o menu fixo (sticky) continua funcionando. */
 html, body { overflow-x: clip; }
 
-/* Menu do celular aberto: a página por trás não rola (nem no iOS) */
-html.menu-lock, html.menu-lock body { overflow: hidden; overscroll-behavior: none; }
+/* Menu do celular ou modal aberto: a página por trás não rola (nem no iOS); só o conteúdo do modal rola */
+html.scroll-lock, html.scroll-lock body { overflow: hidden; overscroll-behavior: none; }
+/* No desktop, a barra some sem a página "pular" para o lado */
+html.scroll-lock { scrollbar-gutter: stable; }

@@ -32,6 +32,21 @@ export const longDate = (date: string) => {
   const d = parse(date)
   return `${WEEKDAYS[d.getUTCDay()]}, ${String(d.getUTCDate()).padStart(2, '0')} de ${MONTHS[d.getUTCMonth()]}`
 }
+
+/** Primeiro e último dia do mês de `date`, deslocado `offset` meses */
+export function monthRange(date: string, offset = 0): [string, string] {
+  const [y, m] = date.split('-').map(Number)
+  const first = new Date(Date.UTC(y, m - 1 + offset, 1))
+  const last = new Date(Date.UTC(y, m + offset, 0))
+  return [first.toISOString().slice(0, 10), last.toISOString().slice(0, 10)]
+}
+
+/** "Dezembro de 2026" */
+export const monthName = (date: string) => {
+  const s = new Date(`${date}T00:00:00Z`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+  return s.charAt(0).toUpperCase() + s.slice(1)
+}
+
 export const longDateYear = (date: string) => `${longDate(date)} de ${parse(date).getUTCFullYear()}`
 
 /** Hoje no fuso de São Paulo */

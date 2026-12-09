@@ -121,19 +121,19 @@ export default function Team() {
             <div className="tile bg-[#E6F2D3]">
               <span className="tile-icon bg-floresta text-lima"><Scissors size={18} /></span>
               <span className="text-sm font-medium text-ardosia">Serviços ativos</span>
-              <span className="font-display text-3xl font-bold">{active.length}</span>
+              <span className="tile-value">{active.length}</span>
               <span className="text-xs text-ardosia">{services.length - active.length} inativo(s)</span>
             </div>
             <div className="tile bg-[#F3F9DC]">
               <span className="tile-icon bg-lima text-noite"><Wallet size={18} /></span>
               <span className="text-sm font-medium text-ardosia">Preço médio</span>
-              <span className="font-display text-3xl font-bold">{brl(avgPrice)}</span>
+              <span className="tile-value">{brl(avgPrice)}</span>
               <span className="text-xs text-ardosia">entre os serviços ativos</span>
             </div>
             <div className="tile bg-[#E4EBEA]">
               <span className="tile-icon bg-ardosia text-white"><Users size={18} /></span>
               <span className="text-sm font-medium text-ardosia">Profissionais</span>
-              <span className="font-display text-3xl font-bold">
+              <span className="tile-value">
                 {pros.length}<span className="font-sans text-base font-normal text-ardosia"> de {MAX_PROS}</span>
               </span>
               <span className="text-xs text-ardosia">{pros.filter((p) => p.shifts.some((s) => s.weekday === today)).length} na escala hoje</span>
@@ -141,7 +141,7 @@ export default function Team() {
             <div className="tile bg-noite text-white">
               <span className="tile-icon bg-musgo text-lima"><Check size={18} /></span>
               <span className="text-sm font-medium text-salvia-clara">Cobertura</span>
-              <span className="font-display text-3xl font-bold text-lima">
+              <span className="tile-value text-lima">
                 {active.length - uncovered.length}/{active.length}
               </span>
               <span className="text-xs text-salvia-clara">{uncovered.length ? `${uncovered.length} serviço(s) sem ninguém` : 'todo serviço tem profissional'}</span>

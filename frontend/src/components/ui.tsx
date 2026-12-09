@@ -15,6 +15,24 @@ export function useMediaQuery(query: string) {
   return matches
 }
 
+/**
+ * Enquanto `active`, a página por trás não rola: só o conteúdo do modal/menu.
+ * Usa um contador para que vários modais abertos (ex.: confirmação sobre um formulário) não destravem antes da hora.
+ */
+let scrollLocks = 0
+export function useScrollLock(active: boolean) {
+  useEffect(() => {
+    if (!active) return
+    const html = document.documentElement
+    scrollLocks++
+    html.classList.add('scroll-lock')
+    return () => {
+      scrollLocks = Math.max(0, scrollLocks - 1)
+      if (scrollLocks === 0) html.classList.remove('scroll-lock')
+    }
+  }, [active])
+}
+
 export function Avatar({ name, size = 40, dark = false }: { name: string; size?: number; dark?: boolean }) {
   return (
     <span
@@ -79,23 +97,25 @@ export function Modal({ open, title, onClose, children, footer, size = 'md' }: {
     if (open && !d.open) d.showModal()
     if (!open && d.open) d.close()
   }, [open])
+  useScrollLock(open)
   return (
     <dialog
       ref={ref}
       onClose={onClose}
-      className={`modal m-0 h-[100dvh] max-h-none w-screen max-w-none border-0 bg-white p-0 text-noite backdrop:bg-noite/40 backdrop:backdrop-blur-sm sm:m-auto sm:h-fit sm:max-h-[85vh] sm:rounded-[24px] sm:border sm:border-borda sm:shadow-lift ${
+      // overflow-hidden: só a área de conteúdo rola (uma barra de rolagem, nunca duas)
+      className={`modal m-0 h-[100dvh] max-h-none w-screen max-w-none overflow-hidden overscroll-contain border-0 bg-white p-0 text-noite backdrop:bg-noite/40 backdrop:backdrop-blur-sm sm:m-auto sm:h-fit sm:max-h-[85vh] sm:rounded-[24px] sm:border sm:border-borda sm:shadow-lift ${
         size === 'sm' ? 'sm:w-[min(460px,calc(100vw-32px))]' : 'sm:w-[min(640px,calc(100vw-32px))]'
       }`}
     >
       {open && (
-        <div className="flex h-full flex-col sm:max-h-[85vh]">
+        <div className="flex h-full flex-col sm:max-h-[calc(85vh-2px)]">
           <div className="flex items-center justify-between gap-4 border-b border-borda px-5 pb-3.5 pt-[max(0.875rem,env(safe-area-inset-top))] sm:px-6 sm:py-4">
             <h2 className="text-xl font-semibold">{title}</h2>
             <button type="button" onClick={onClose} className="btn-icon h-10 w-10 shrink-0" aria-label="Fechar">
               <X size={18} />
             </button>
           </div>
-          <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">{children}</div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">{children}</div>
           {footer && (
             <div className="flex flex-col-reverse gap-2.5 border-t border-borda px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:flex-row sm:justify-end sm:px-6 sm:pb-4">
               {footer}

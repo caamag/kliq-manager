@@ -52,6 +52,23 @@ describe('ui', () => {
     expect(screen.queryByText('conteúdo')).not.toBeInTheDocument()
   })
 
+  it('Modal aberto trava a rolagem da página, inclusive com dois abertos', () => {
+    const html = document.documentElement
+    const two = (a: boolean, b: boolean) => (
+      <>
+        <Modal open={a} title="A" onClose={() => {}}><p>a</p></Modal>
+        <Modal open={b} title="B" onClose={() => {}}><p>b</p></Modal>
+      </>
+    )
+    const { rerender } = render(two(true, false))
+    expect(html).toHaveClass('scroll-lock')
+    rerender(two(true, true))
+    rerender(two(true, false))
+    expect(html).toHaveClass('scroll-lock')
+    rerender(two(false, false))
+    expect(html).not.toHaveClass('scroll-lock')
+  })
+
   it('Alert, Spinner e EmptyState', () => {
     render(
       <>

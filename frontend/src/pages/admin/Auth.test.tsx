@@ -65,9 +65,9 @@ describe('Login, cadastro e layout do admin', () => {
     // o menu do celular abre em tela cheia, trava a rolagem e fecha pelo X ou pelo Esc
     await user.click(screen.getByRole('button', { name: 'Abrir menu' }))
     expect(screen.getByRole('button', { name: 'Abrir menu' })).toHaveAttribute('aria-expanded', 'true')
-    expect(document.documentElement).toHaveClass('menu-lock')
+    expect(document.documentElement).toHaveClass('scroll-lock')
     await user.click(screen.getByRole('button', { name: 'Fechar menu' }))
-    expect(document.documentElement).not.toHaveClass('menu-lock')
+    expect(document.documentElement).not.toHaveClass('scroll-lock')
     await user.click(screen.getByRole('button', { name: 'Abrir menu' }))
     await user.keyboard('{Escape}')
     expect(screen.getByRole('button', { name: 'Abrir menu' })).toHaveAttribute('aria-expanded', 'false')

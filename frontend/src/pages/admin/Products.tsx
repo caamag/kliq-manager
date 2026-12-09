@@ -97,25 +97,25 @@ export default function Products() {
             <div className="tile bg-[#E6F2D3]">
               <span className="tile-icon bg-floresta text-lima"><Boxes size={18} /></span>
               <span className="text-sm font-medium text-ardosia">Unidades em estoque</span>
-              <span className="font-display text-3xl font-bold">{units}</span>
+              <span className="tile-value">{units}</span>
               <span className="text-xs text-ardosia">{products.length} produto(s)</span>
             </div>
             <div className="tile bg-[#E4EBEA]">
               <span className="tile-icon bg-ardosia text-white"><Package size={18} /></span>
               <span className="text-sm font-medium text-ardosia">Valor em estoque</span>
-              <span className="font-display text-3xl font-bold">{brl(stockValue)}</span>
+              <span className="tile-value">{brl(stockValue)}</span>
               <span className="text-xs text-ardosia">a preço de venda</span>
             </div>
             <div className="tile bg-[#F3F9DC]">
               <span className="tile-icon bg-lima text-noite"><ShoppingBag size={18} /></span>
               <span className="text-sm font-medium text-ardosia">Vendidos no mês</span>
-              <span className="font-display text-3xl font-bold">{monthUnits}</span>
+              <span className="tile-value">{monthUnits}</span>
               <span className="text-xs text-ardosia">{monthSales.length} venda(s)</span>
             </div>
             <div className="tile bg-noite text-white">
               <span className="tile-icon bg-musgo text-lima"><Wallet size={18} /></span>
               <span className="text-sm font-medium text-salvia-clara">Faturamento no mês</span>
-              <span className="font-display text-3xl font-bold text-lima">{brl(monthRevenue)}</span>
+              <span className="tile-value text-lima">{brl(monthRevenue)}</span>
               <span className="text-xs text-salvia-clara">só produtos</span>
             </div>
           </div>
@@ -158,7 +158,7 @@ export default function Products() {
                           <span className="font-semibold">{p.name}</span>
                           <span className="truncate text-sm text-ardosia">{p.description || 'Sem descrição'}</span>
                         </div>
-                        <span className="w-[68px] shrink-0 font-display font-bold text-floresta">{brl(p.priceCents)}</span>
+                        <span className="min-w-[68px] shrink-0 whitespace-nowrap font-display font-bold text-floresta">{brl(p.priceCents)}</span>
                         <span
                           className={`inline-flex min-w-[104px] shrink-0 items-center justify-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
                             out ? 'bg-red-50 text-red-800' : low ? 'bg-amber-50 text-amber-900' : 'bg-broto text-floresta'
@@ -204,7 +204,7 @@ export default function Products() {
                           <span className="truncate text-sm font-semibold">{s.productName}</span>
                           <span className="text-xs text-ardosia">{s.quantity} × {brl(s.unitPriceCents)}</span>
                         </div>
-                        <span className="font-display text-sm font-bold text-floresta">{brl(s.totalCents)}</span>
+                        <span className="shrink-0 whitespace-nowrap font-display text-sm font-bold text-floresta">{brl(s.totalCents)}</span>
                         <button type="button" onClick={() => undo(s)} aria-label={`Desfazer venda de ${s.productName}`} title="Desfazer venda" className="btn-icon h-8 w-8">
                           <Undo2 size={14} />
                         </button>

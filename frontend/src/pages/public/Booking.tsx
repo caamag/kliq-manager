@@ -3,11 +3,10 @@ import { useParams } from 'react-router-dom'
 import { AlertTriangle, ArrowRight, CalendarCheck, Check, Download, Loader2, Phone } from 'lucide-react'
 import { api, ApiError } from '../../lib/api'
 import type { Appointment, PublicInfo, Slot } from '../../lib/types'
-import { EMAIL_RE, addDays, brl, dayParts, duration, initials, longDate, maskPhone, onlyDigits, weekdayOf } from '../../lib/format'
+import { EMAIL_RE, WEEKDAYS_SHORT, addDays, brl, duration, initials, longDate, maskPhone, monthName, monthRange, onlyDigits, weekdayOf } from '../../lib/format'
 import { Alert, Avatar, Spinner } from '../../components/ui'
 import NotFound from '../NotFound'
 
-const DAYS_SHOWN = 21
 const ANY = ''
 
 function Step({ n, title, children, hint }: { n: number; title: string; children: ReactNode; hint?: string }) {
@@ -57,17 +56,24 @@ export default function Booking() {
   const pros = useMemo(() => (info?.professionals ?? []).filter((p) => !serviceId || p.serviceIds.includes(serviceId)), [info, serviceId])
   const pro = pros.find((p) => p.id === proId)
 
-  // Dias: aberto no estabelecimento e com alguém da escala que faz o serviço
+  // Dias de hoje até o fim do próximo mês: aberto no estabelecimento e com alguém da escala que faz o serviço
   const days = useMemo(() => {
     if (!info) return []
-    return Array.from({ length: DAYS_SHOWN }, (_, i) => {
-      const d = addDays(info.today, i)
+    const last = monthRange(info.today, 1)[1]
+    const out: { date: string; closed: boolean }[] = []
+    for (let d = info.today; d <= last; d = addDays(d, 1)) {
       const wd = weekdayOf(d)
       const open = info.hours.find((h) => h.weekday === wd)?.isOpen ?? false
       const staffed = (pro ? [pro] : pros).some((p) => p.weekdays.includes(wd))
-      return { date: d, ...dayParts(d), closed: !open || !staffed }
-    })
+      out.push({ date: d, closed: !open || !staffed })
+    }
+    return out
   }, [info, pros, pro])
+  const [calOffset, setCalOffset] = useState<0 | 1>(0)
+  // Se a data escolhida automaticamente cair no próximo mês, mostra esse mês
+  useEffect(() => {
+    if (info && date) setCalOffset(date > monthRange(info.today)[1] ? 1 : 0)
+  }, [date, info])
 
   // Mantém a data válida quando muda serviço/profissional
   useEffect(() => {
@@ -310,35 +316,17 @@ export default function Booking() {
                   </Step>
 
                   <Step n={3} title="Data">
-                    <div className="-mx-1 flex gap-2.5 overflow-x-auto px-1 pb-2">
-                      {days.map((d) => {
-                        const on = d.date === date
-                        return (
-                          <button
-                            key={d.date}
-                            type="button"
-                            disabled={d.closed}
-                            aria-pressed={on}
-                            aria-label={`${longDate(d.date)}${d.closed ? ' (indisponível)' : ''}`}
-                            onClick={() => {
-                              setDate(d.date)
-                              setTime('')
-                            }}
-                            className={`flex w-[76px] shrink-0 flex-col items-center gap-0.5 rounded-2xl border-[1.5px] py-3 transition ${
-                              on
-                                ? 'border-floresta bg-floresta text-white'
-                                : d.closed
-                                  ? 'cursor-not-allowed border-transparent text-salvia-clara'
-                                  : 'border-borda bg-white hover:border-folha'
-                            }`}
-                          >
-                            <span className="text-xs font-semibold uppercase tracking-[0.1em] opacity-85">{d.dow}</span>
-                            <span className="font-display text-[22px] font-semibold leading-7">{d.num}</span>
-                            <span className="text-xs opacity-85">{d.month}</span>
-                          </button>
-                        )
-                      })}
-                    </div>
+                    <DateCalendar
+                      today={info.today}
+                      offset={calOffset}
+                      onOffset={setCalOffset}
+                      days={days}
+                      selected={date}
+                      onPick={(d) => {
+                        setDate(d)
+                        setTime('')
+                      }}
+                    />
                   </Step>
 
                   <Step n={4} title="Horário" hint={slots.some((s) => !s.available) ? 'Horários riscados já estão reservados ou fora da escala.' : undefined}>
@@ -462,6 +450,72 @@ export default function Booking() {
           Agendamento por kliq manager
         </div>
       </footer>
+    </div>
+  )
+}
+
+/** Calendário do mês (este ou o próximo) para o cliente escolher o dia */
+function DateCalendar({ today, offset, onOffset, days, selected, onPick }: {
+  today: string
+  offset: 0 | 1
+  onOffset: (o: 0 | 1) => void
+  days: { date: string; closed: boolean }[]
+  selected: string
+  onPick: (date: string) => void
+}) {
+  const [first, last] = monthRange(today, offset)
+  const closed = new Map(days.map((d) => [d.date, d.closed]))
+  const count = Number(last.slice(8, 10))
+  return (
+    <div className="flex w-full max-w-[440px] flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="font-display text-lg font-semibold" aria-live="polite">{monthName(first)}</span>
+        <div role="group" aria-label="Mês do calendário" className="flex gap-1 rounded-full bg-nevoa p-1">
+          {([0, 1] as const).map((o) => (
+            <button
+              key={o}
+              type="button"
+              aria-pressed={offset === o}
+              onClick={() => onOffset(o)}
+              className={`min-h-[36px] rounded-full px-4 text-[13px] font-semibold transition ${offset === o ? 'bg-white text-noite shadow-card' : 'text-ardosia hover:text-noite'}`}
+            >
+              {o === 0 ? 'Este mês' : 'Próximo mês'}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="grid grid-cols-7 gap-1.5 text-center">
+        {WEEKDAYS_SHORT.map((d) => (
+          <span key={d} className="pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-ardosia">{d}</span>
+        ))}
+        {Array.from({ length: weekdayOf(first) }, (_, i) => <span key={`v${i}`} />)}
+        {Array.from({ length: count }, (_, i) => {
+          const date = addDays(first, i)
+          // Dias passados não estão na lista; dias fechados ou sem escala ficam indisponíveis
+          const off = closed.get(date) ?? true
+          const on = date === selected
+          return (
+            <button
+              key={date}
+              type="button"
+              disabled={off}
+              aria-pressed={on}
+              aria-label={`${longDate(date)}${off ? ' (indisponível)' : ''}`}
+              onClick={() => onPick(date)}
+              className={`flex aspect-square min-h-[40px] items-center justify-center rounded-xl text-[15px] font-semibold transition ${
+                on
+                  ? 'bg-floresta text-white'
+                  : off
+                    ? 'cursor-not-allowed text-salvia-clara line-through decoration-1'
+                    : 'border-[1.5px] border-borda bg-white text-noite hover:border-folha'
+              } ${date === today && !on ? 'ring-2 ring-inset ring-folha' : ''}`}
+            >
+              {i + 1}
+            </button>
+          )
+        })}
+      </div>
+      <p className="text-xs text-ardosia">Dias riscados estão fechados ou sem profissional disponível.</p>
     </div>
   )
 }

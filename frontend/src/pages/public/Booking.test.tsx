@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { addDays } from '../../lib/format'
+import { addDays, longDate, monthName, monthRange } from '../../lib/format'
 import { appointment, establishment, mockApi, renderApp, services, status, today } from '../../test/utils'
 
 vi.mock('../../lib/pdf', () => ({ downloadReceipt: vi.fn(async () => {}), downloadQrPoster: vi.fn(async () => {}) }))
@@ -81,12 +81,34 @@ describe('Página pública de agendamento', () => {
     await user.click(screen.getByRole('button', { name: /Corte masculino/ }))
     await user.click(screen.getByRole('button', { name: /Diego Santos/ }))
     const tomorrow = addDays(today, 1)
-    await user.click(screen.getByRole('button', { name: new RegExp(String(Number(tomorrow.slice(8, 10))).padStart(2, '0') + ' de') }))
+    if (tomorrow > monthRange(today)[1]) await user.click(screen.getByRole('button', { name: 'Próximo mês' }))
+    await user.click(screen.getByRole('button', { name: longDate(tomorrow) }))
     await waitFor(() => expect(calls.some((c) => c.path.includes('professionalId=pro-2') && c.path.includes(`date=${tomorrow}`))).toBe(true))
 
     // Diego não faz barba: ao trocar o serviço, volta para "Qualquer um"
     await user.click(screen.getByRole('button', { name: /Barba/ }))
     expect(screen.getByRole('button', { name: /Qualquer um/ })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('mostra o calendário deste mês e do próximo', async () => {
+    const { calls } = mockBooking()
+    const { user } = renderApp('/b/barbearia-centro', { loggedIn: false })
+    await user.click(await screen.findByRole('button', { name: /Corte masculino/ }))
+    // dias passados do mês ficam indisponíveis
+    if (today.slice(8, 10) !== '01') {
+      expect(screen.getByRole('button', { name: `${longDate(monthRange(today)[0])} (indisponível)` })).toBeDisabled()
+    }
+    await user.click(screen.getByRole('button', { name: 'Próximo mês' }))
+    const [nFrom, nTo] = monthRange(today, 1)
+    expect(screen.getByText(monthName(nFrom))).toBeInTheDocument()
+    const open = [...Array(Number(nTo.slice(8, 10))).keys()].map((i) => addDays(nFrom, i))
+      .map((d) => screen.getByRole('button', { name: new RegExp(`^${longDate(d)}`) }))
+      .find((b) => !(b as HTMLButtonElement).disabled)!
+    await user.click(open)
+    expect(open).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(calls.some((c) => c.path.includes(`date=${nFrom.slice(0, 7)}`))).toBe(true))
+    await user.click(screen.getByRole('button', { name: 'Este mês' }))
+    expect(screen.getByText(monthName(today))).toBeInTheDocument()
   })
 
   it('avisa quando o horário foi pego por outra pessoa', async () => {
