@@ -44,65 +44,113 @@ function header(doc: jsPDF, w: number) {
   doc.text('manager', 55, 21)
 }
 
-export async function downloadReceipt(a: Appointment) {
-  const { jsPDF } = await import('jspdf')
+/** Link do comprovante para o cliente cancelar (o código do agendamento é pedido na página) */
+export function cancelUrl(origin: string, a: Pick<Appointment, 'id' | 'establishment'>) {
+  return `${origin}/b/${a.establishment.slug}/cancelar/${a.id}`
+}
+
+/** Primeira linha que cabe na largura; se cortar, termina com reticências */
+function fit(doc: jsPDF, text: string, width: number) {
+  const lines: string[] = doc.splitTextToSize(text, width)
+  return lines.length > 1 ? `${lines[0]}…` : text
+}
+
+export async function downloadReceipt(a: Appointment, origin: string) {
+  const [{ jsPDF }, QR] = await Promise.all([import('jspdf'), import('qrcode')])
   const doc = new jsPDF({ unit: 'mm', format: 'a5' })
   const w = doc.internal.pageSize.getWidth()
   header(doc, w)
 
-  let y = 50
+  let y = 48
   doc.setTextColor(FLORESTA)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(9)
   doc.text('COMPROVANTE DE AGENDAMENTO', 14, y)
-  y += 9
+  y += 8
   doc.setTextColor(NOITE)
-  doc.setFontSize(18)
-  doc.text(a.establishment.name, 14, y)
+  doc.setFontSize(17)
+  doc.text(fit(doc, a.establishment.name, w - 28), 14, y)
   y += 6
   doc.setFont('helvetica', 'normal')
-  doc.setFontSize(10)
+  doc.setFontSize(9)
   doc.setTextColor(ARDOSIA)
   const sub = [a.establishment.address, a.establishment.phone].filter(Boolean).join(' · ')
-  if (sub) { doc.text(sub, 14, y); y += 4 }
+  if (sub) doc.text(fit(doc, sub, w - 28), 14, y)
 
-  y += 6
+  // Dados do agendamento em duas colunas
+  y = 68
   doc.setFillColor(BROTO)
-  doc.roundedRect(10, y, w - 20, 82, 4, 4, 'F')
-  const rows: [string, string][] = [
-    ['Cliente', a.customerName],
-    ['Serviço', `${a.service.name} (${duration(a.service.durationMin)})`],
-    ['Profissional', a.professional.name],
-    ['Data', longDateYear(a.date)],
-    ['Horário', `${a.start} – ${a.end}`],
-    ['Valor', `${brl(a.priceCents)} · pagamento no local`],
+  doc.roundedRect(10, y, w - 20, 44, 4, 4, 'F')
+  const colW = (w - 32) / 2
+  const cols: [string, string][][] = [
+    [
+      ['Cliente', a.customerName],
+      ['Serviço', `${a.service.name} (${duration(a.service.durationMin)})`],
+      ['Profissional', a.professional.name],
+    ],
+    [
+      ['Data', longDateYear(a.date)],
+      ['Horário', `${a.start} – ${a.end}`],
+      ['Valor', `${brl(a.priceCents)} · no local`],
+    ],
   ]
-  let ry = y + 11
-  for (const [label, value] of rows) {
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(8)
-    doc.setTextColor(ARDOSIA)
-    doc.text(label.toUpperCase(), 16, ry)
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(11)
-    doc.setTextColor(NOITE)
-    doc.text(value, 16, ry + 5)
-    ry += 12.5
-  }
+  cols.forEach((rows, c) => {
+    const x = 16 + c * (colW + 4)
+    rows.forEach(([label, value], r) => {
+      const ry = y + 9 + r * 12
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(7.5)
+      doc.setTextColor(ARDOSIA)
+      doc.text(label.toUpperCase(), x, ry)
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(10)
+      doc.setTextColor(NOITE)
+      doc.text(fit(doc, value, colW), x, ry + 4.5)
+    })
+  })
 
-  y += 92
+  // Código do agendamento (é a "senha" do link de cancelamento)
+  y = 118
   doc.setFillColor(LIMA)
-  doc.roundedRect(10, y, w - 20, 16, 8, 8, 'F')
+  doc.roundedRect(10, y, w - 20, 15, 7.5, 7.5, 'F')
   doc.setTextColor(NOITE)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(12)
-  doc.text(`Código: ${a.code}`, w / 2, y + 10, { align: 'center' })
+  doc.text(`Código do agendamento: ${a.code}`, w / 2, y + 9.5, { align: 'center' })
 
+  // Como cancelar: link clicável + QR code com o mesmo link
+  const url = cancelUrl(origin, a)
+  y = 139
+  const boxH = 38
+  doc.setDrawColor('#D9E2D5')
+  doc.setLineWidth(0.3)
+  doc.roundedRect(10, y, w - 20, boxH, 4, 4, 'S')
+  const qrSize = 28
+  const qr = await QR.toDataURL(url, { margin: 0, width: 300, color: { dark: NOITE, light: '#FFFFFF' } })
+  doc.addImage(qr, 'PNG', w - 15 - qrSize, y + 5, qrSize, qrSize)
+
+  const textW = w - 20 - qrSize - 16
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(10)
+  doc.setTextColor(NOITE)
+  doc.text('Precisa cancelar?', 15, y + 8)
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(8)
   doc.setTextColor(ARDOSIA)
-  doc.text('Precisa remarcar ou cancelar? Fale direto com o estabelecimento.', w / 2, y + 26, { align: 'center' })
-  doc.text('Agendamento feito pelo kliq manager.', w / 2, y + 31, { align: 'center' })
+  const howTo: string[] = doc.splitTextToSize('Abra o link (ou leia o QR code) e informe o código acima. Dá para cancelar até o horário marcado.', textW)
+  doc.text(howTo, 15, y + 13.5)
+  const linkY = y + 14.5 + howTo.length * 3.4
+  doc.setFontSize(7.5)
+  doc.setTextColor(FLORESTA)
+  const linkLines: string[] = doc.splitTextToSize(url, textW)
+  doc.text(linkLines, 15, linkY)
+  doc.link(15, linkY - 3, textW, linkLines.length * 3.3 + 1, { url })
+
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(7.5)
+  doc.setTextColor(ARDOSIA)
+  doc.text('Guarde este comprovante e não o compartilhe: com ele é possível cancelar o seu horário.', w / 2, 186, { align: 'center' })
+  doc.text('Agendamento feito pelo kliq manager.', w / 2, 191, { align: 'center' })
 
   doc.save(`agendamento-${a.code}.pdf`)
 }

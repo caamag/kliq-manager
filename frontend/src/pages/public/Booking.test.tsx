@@ -62,9 +62,11 @@ describe('Página pública de agendamento', () => {
     const post = calls.find((c) => c.method === 'POST')!
     expect(post.body).toMatchObject({ serviceId: 'svc-1', professionalId: null, time: '10:00', customerPhone: '11987654321' })
 
+    expect(screen.getByRole('note')).toHaveTextContent('Importante: baixe o comprovante em PDF.')
+
     const pdf = await import('../../lib/pdf')
     await user.click(screen.getByRole('button', { name: /Baixar comprovante/ }))
-    await waitFor(() => expect(pdf.downloadReceipt).toHaveBeenCalled())
+    await waitFor(() => expect(pdf.downloadReceipt).toHaveBeenCalledWith(expect.objectContaining({ code: 'KQ-ABCDE' }), window.location.origin))
 
     await user.click(screen.getByRole('button', { name: 'Fazer outro agendamento' }))
     expect(await screen.findByText('Reserve o seu')).toBeInTheDocument()

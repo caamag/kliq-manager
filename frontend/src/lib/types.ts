@@ -35,6 +35,7 @@ export type Appointment = {
   id: string
   code: string
   status: 'CONFIRMED' | 'CANCELLED'
+  cancelledByCustomer: boolean
   date: string
   start: string
   end: string
@@ -44,7 +45,23 @@ export type Appointment = {
   customerEmail: string
   service: { id: string; name: string; durationMin: number }
   professional: { id: string; name: string }
-  establishment: { name: string; address: string | null; phone: string | null }
+  establishment: { name: string; slug: string; address: string | null; phone: string | null }
+}
+
+/** O que o cliente vê no link de cancelamento (sem telefone/e-mail) */
+export type CustomerAppointment = {
+  id: string
+  status: 'CONFIRMED' | 'CANCELLED'
+  cancelledByCustomer: boolean
+  date: string
+  start: string
+  end: string
+  priceCents: number
+  customerFirstName: string
+  service: { name: string; durationMin: number }
+  professional: { name: string }
+  establishment: { name: string; slug: string; address: string | null; phone: string | null }
+  canCancel: boolean
 }
 
 export type Slot = { time: string; available: boolean }
