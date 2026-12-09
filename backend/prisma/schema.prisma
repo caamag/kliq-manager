@@ -162,6 +162,10 @@ model Appointment {
   endMin          Int
   priceCents      Int
   status          AppointmentStatus @default(CONFIRMED)
+  /// true quando o próprio cliente cancelou pelo link do comprovante
+  cancelledByCustomer Boolean       @default(false)
+  /// tentativas com código errado no link de cancelamento (trava após o limite)
+  cancelAttempts  Int               @default(0)
   createdAt       DateTime          @default(now())
 
   @@index([establishmentId, date])
