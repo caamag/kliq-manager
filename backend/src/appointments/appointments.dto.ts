@@ -36,6 +36,12 @@ export class SlotsQueryDto {
   professionalId?: string;
 }
 
+/** Código do comprovante (ex.: KQ-7H2PX), usado como senha no link de cancelamento */
+export class AppointmentCodeDto {
+  @IsString() @MaxLength(20)
+  code: string;
+}
+
 export class ListQueryDto {
   @Matches(DATE_RE, { message: 'Data inválida.' })
   from: string;

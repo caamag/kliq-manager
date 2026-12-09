@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import Booking from './pages/public/Booking'
+import CancelBooking from './pages/public/CancelBooking'
 import Login from './pages/admin/Login'
 import Register from './pages/admin/Register'
 import AdminLayout from './components/AdminLayout'
@@ -17,6 +18,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Navigate to="/admin" replace />} />
       <Route path="/b/:slug" element={<Booking />} />
+      <Route path="/b/:slug/cancelar/:id" element={<CancelBooking />} />
       <Route path="/admin/login" element={<Login />} />
       <Route path="/admin/cadastro" element={<Register />} />
       <Route path="/admin" element={<AdminLayout />}>

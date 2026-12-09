@@ -99,6 +99,7 @@ export const appointment = (over: Record<string, unknown> = {}) => ({
   id: 'appt-1',
   code: 'KQ-ABCDE',
   status: 'CONFIRMED',
+  cancelledByCustomer: false,
   date: today,
   start: '10:00',
   end: '10:45',
@@ -108,7 +109,7 @@ export const appointment = (over: Record<string, unknown> = {}) => ({
   customerEmail: 'lucas@exemplo.com',
   service: { id: 'svc-1', name: 'Corte masculino', durationMin: 45 },
   professional: { id: 'pro-1', name: 'Rafael Oliveira' },
-  establishment: { name: 'Barbearia Centro', address: 'Rua das Flores, 120', phone: '(11) 90000-0000' },
+  establishment: { name: 'Barbearia Centro', slug: 'barbearia-centro', address: 'Rua das Flores, 120', phone: '(11) 90000-0000' },
   ...over,
 })
 

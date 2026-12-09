@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
-import { ArrowRight, CalendarCheck, Check, Download, Loader2, Phone } from 'lucide-react'
+import { AlertTriangle, ArrowRight, CalendarCheck, Check, Download, Loader2, Phone } from 'lucide-react'
 import { api, ApiError } from '../../lib/api'
 import type { Appointment, PublicInfo, Slot } from '../../lib/types'
 import { EMAIL_RE, addDays, brl, dayParts, duration, initials, longDate, maskPhone, onlyDigits, weekdayOf } from '../../lib/format'
@@ -136,7 +136,7 @@ export default function Booking() {
     setDownloading(true)
     try {
       const { downloadReceipt } = await import('../../lib/pdf')
-      await downloadReceipt(confirmed)
+      await downloadReceipt(confirmed, window.location.origin)
     } finally {
       setDownloading(false)
     }
@@ -219,7 +219,15 @@ export default function Booking() {
               )}
             </dl>
 
-            <button type="button" onClick={handleDownload} disabled={downloading} className="btn-primary mt-4 w-full justify-between">
+            <div role="note" className="mt-4 flex w-full gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-left text-sm text-amber-900">
+              <AlertTriangle size={20} className="mt-0.5 shrink-0 text-amber-600" aria-hidden="true" />
+              <p>
+                <strong className="font-semibold">Importante: baixe o comprovante em PDF.</strong> Ele traz o código do agendamento e o link para
+                cancelar, se precisar. Sem ele, só o estabelecimento consegue cancelar.
+              </p>
+            </div>
+
+            <button type="button" onClick={handleDownload} disabled={downloading} className="btn-primary w-full justify-between">
               {downloading ? 'Gerando PDF…' : 'Baixar comprovante em PDF'}
               <span className="btn-dot">{downloading ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}</span>
             </button>

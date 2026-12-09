@@ -138,6 +138,7 @@ export function serializeAppointment(a: FullAppointment) {
     id: a.id,
     code: a.code,
     status: a.status,
+    cancelledByCustomer: a.cancelledByCustomer,
     date: a.date,
     start: toHHMM(a.startMin),
     end: toHHMM(a.endMin),
@@ -147,7 +148,7 @@ export function serializeAppointment(a: FullAppointment) {
     customerEmail: a.customerEmail,
     service: { id: a.service.id, name: a.service.name, durationMin: a.service.durationMin },
     professional: { id: a.professional.id, name: a.professional.name },
-    establishment: { name: a.establishment.name, address: a.establishment.address, phone: a.establishment.phone },
+    establishment: { name: a.establishment.name, slug: a.establishment.slug, address: a.establishment.address, phone: a.establishment.phone },
     createdAt: a.createdAt,
   };
 }
