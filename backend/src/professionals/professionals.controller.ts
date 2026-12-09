@@ -1,6 +1,6 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
-import { AuthGuard, EstablishmentId } from '../auth/auth.guard';
-import { ProfessionalDto, TimeOffDto } from './professionals.dto';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
+import { AllowProfessional, AuthGuard, AuthUser, CurrentUser, EstablishmentId } from '../auth/auth.guard';
+import { ChangePasswordDto, MyProfileDto, ProfessionalDto, TimeOffDto } from './professionals.dto';
 import { ProfessionalsService } from './professionals.service';
 
 @Controller('professionals')
@@ -41,5 +41,29 @@ export class ProfessionalsController {
   @Delete(':id')
   remove(@EstablishmentId() est: string, @Param('id', ParseUUIDPipe) id: string) {
     return this.pros.remove(est, id);
+  }
+}
+
+/** Quem está logado e o perfil do próprio profissional */
+@Controller('me')
+@UseGuards(AuthGuard)
+@AllowProfessional()
+export class MeController {
+  constructor(private readonly pros: ProfessionalsService) {}
+
+  @Get()
+  me(@CurrentUser() user: AuthUser) {
+    return this.pros.me(user);
+  }
+
+  @Put()
+  update(@CurrentUser() user: AuthUser, @Body() dto: MyProfileDto) {
+    return this.pros.updateMe(user, dto);
+  }
+
+  @Post('password')
+  @HttpCode(200)
+  changePassword(@CurrentUser() user: AuthUser, @Body() dto: ChangePasswordDto) {
+    return this.pros.changeMyPassword(user, dto);
   }
 }

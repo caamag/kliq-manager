@@ -108,6 +108,10 @@ describe('Equipe e serviços', () => {
     await user.click(dialog.getByRole('button', { name: /Salvar profissional/ }))
     expect(await dialog.findByText('Informe um e-mail válido.')).toBeInTheDocument()
     await user.type(dialog.getByLabelText('E-mail'), '.com')
+    // senha de acesso obrigatória ao criar
+    await user.click(dialog.getByRole('button', { name: /Salvar profissional/ }))
+    expect(await dialog.findByText(/senha de acesso precisa ter pelo menos 8/)).toBeInTheDocument()
+    await user.type(dialog.getByLabelText('Senha de acesso'), 'senha-do-bruno')
 
     await user.click(dialog.getByRole('button', { name: 'Barba' }))
     // liga o sábado e coloca fim antes do início na segunda
@@ -127,6 +131,7 @@ describe('Equipe e serviços', () => {
     expect(body.serviceIds).toEqual(['svc-2'])
     expect(body.active).toBe(false)
     expect(body.shifts.map((s) => s.weekday)).toEqual([1, 2, 3, 4, 5, 6])
+    expect(body).toMatchObject({ email: 'bruno@exemplo.com', phone: '(11) 98765-4321', password: 'senha-do-bruno' })
   })
 
   it('edita profissional existente e mostra erro da API', async () => {

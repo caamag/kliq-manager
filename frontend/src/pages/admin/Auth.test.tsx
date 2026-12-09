@@ -55,7 +55,7 @@ describe('Login, cadastro e layout do admin', () => {
   it('logado, login e cadastro redirecionam para o admin', async () => {
     mockApi(agendaHandlers)
     renderApp('/admin/cadastro')
-    expect(await screen.findByRole('navigation', { name: 'Menu do admin' })).toBeInTheDocument()
+    expect(await screen.findByRole('navigation', { name: 'Menu principal' })).toBeInTheDocument()
   })
 
   it('menu, sair e token inválido', async () => {

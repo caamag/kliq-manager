@@ -69,6 +69,7 @@ export async function setupShop(acc: Account, opts: { pros?: number; durationMin
     const p = await acc
       .post('/api/professionals', {
         name: `Profissional ${i + 1}`,
+        ...proAccess(),
         serviceIds: [service.id],
         shifts: ALL_WEEK.map((weekday) => ({ weekday, start: '09:00', end: '18:00' })),
       })
@@ -79,3 +80,6 @@ export async function setupShop(acc: Account, opts: { pros?: number; durationMin
 }
 
 export const customer = (n = 1) => ({ customerName: `Cliente ${n}`, customerPhone: '(11) 91234-5678', customerEmail: `cliente${n}@exemplo.com` });
+
+/** Dados obrigatórios de acesso de um profissional novo (e-mail único) */
+export const proAccess = () => ({ email: `pro-${uid()}@kliq.test`, phone: '(11) 95555-1212', password: 'senha-do-pro-1' });

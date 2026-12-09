@@ -4,7 +4,7 @@ import { api } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import type { Establishment, Hour } from '../../lib/types'
 import { WEEKDAYS, todayLocal, weekdayOf } from '../../lib/format'
-import { Alert, PageHeader } from '../../components/ui'
+import { Alert, PageHeader, ReadOnlyNote } from '../../components/ui'
 
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0]
 // Janela da régua visual de cada dia
@@ -13,7 +13,7 @@ const RULER_END = 23 * 60
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
 
 export default function Hours() {
-  const { establishment, setEstablishment } = useAuth()
+  const { establishment, setEstablishment, isAdmin } = useAuth()
   const [hours, setHours] = useState<Hour[]>(() => establishment!.hours)
   const [msg, setMsg] = useState<{ tone: 'error' | 'success'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -53,12 +53,15 @@ export default function Hours() {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-7">
+      {/* Profissional: tudo desativado, só para ver */}
+      <fieldset disabled={!isAdmin} className="contents">
       <PageHeader
         eyebrow="Funcionamento"
         title="Dias e horários"
         description="Os clientes só conseguem agendar dentro deste horário e da escala de cada profissional."
-        actions={saveButton}
+        actions={isAdmin ? saveButton : undefined}
       />
+      {!isAdmin && <ReadOnlyNote />}
 
       <div className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {/* Resumo da semana */}
@@ -71,9 +74,9 @@ export default function Hours() {
             </span>
             <span className="text-sm text-salvia-clara">em {open.length} dia(s)</span>
           </div>
-          <button type="button" onClick={copyMonday} className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-borda-escura px-4 text-sm font-semibold transition hover:border-lima hover:text-lima">
+          {isAdmin && <button type="button" onClick={copyMonday} className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-borda-escura px-4 text-sm font-semibold transition hover:border-lima hover:text-lima">
             <Copy size={15} /> Copiar segunda para ter–sex
-          </button>
+          </button>}
         </section>
 
         {WEEK_ORDER.map((wd) => {
@@ -125,7 +128,8 @@ export default function Hours() {
       </div>
 
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
-      <div className="sm:hidden">{saveButton}</div>
+      {isAdmin && <div className="sm:hidden">{saveButton}</div>}
+      </fieldset>
     </form>
   )
 }

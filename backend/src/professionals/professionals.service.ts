@@ -1,10 +1,22 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import * as bcrypt from 'bcryptjs';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { isValidDate, nowLocal, toHHMM, toMin } from '../common/time';
-import { ProfessionalDto, TimeOffDto } from './professionals.dto';
+import { ChangePasswordDto, MyProfileDto, ProfessionalDto, TimeOffDto } from './professionals.dto';
+import { emailTaken, professionalPayload } from '../auth/auth.service';
+import { JwtService } from '@nestjs/jwt';
+import type { AuthUser } from '../auth/auth.guard';
 
 export const MAX_PROFESSIONALS = 5;
+
+/** Corrida entre dois cadastros com o mesmo e-mail: o índice único do banco barra o segundo */
+const uniqueEmail = (e: unknown): never => {
+  if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+    throw new ConflictException('Este e-mail já é usado para entrar no Kliq. Use outro.');
+  }
+  throw e;
+};
 
 const include = { services: true, shifts: { orderBy: { weekday: 'asc' } } } satisfies Prisma.ProfessionalInclude;
 type Full = Prisma.ProfessionalGetPayload<{ include: typeof include }>;
@@ -15,6 +27,8 @@ const serialize = (p: Full) => ({
   phone: p.phone,
   email: p.email,
   active: p.active,
+  /** tem senha de acesso à plataforma */
+  hasAccess: Boolean(p.passwordHash),
   serviceIds: p.services.map((s) => s.serviceId),
   shifts: p.shifts.map((s) => ({ weekday: s.weekday, start: toHHMM(s.startMin), end: toHHMM(s.endMin) })),
 });
@@ -29,7 +43,10 @@ const serializeTimeOff = (t: { id: string; professionalId: string; date: string;
 
 @Injectable()
 export class ProfessionalsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jwt: JwtService,
+  ) {}
 
   async list(establishmentId: string) {
     const list = await this.prisma.professional.findMany({ where: { establishmentId }, include, orderBy: { createdAt: 'asc' } });
@@ -41,22 +58,29 @@ export class ProfessionalsService {
     if (count >= MAX_PROFESSIONALS) {
       throw new BadRequestException(`O limite é de ${MAX_PROFESSIONALS} profissionais por estabelecimento.`);
     }
+    if (!dto.password) throw new BadRequestException('Defina uma senha de acesso para o profissional.');
     await this.validate(establishmentId, dto);
+    await this.ensureEmailFree(dto.email);
+    const passwordHash = await bcrypt.hash(dto.password, 10);
     const p = await this.prisma.professional.create({
       data: {
         establishmentId,
         ...this.base(dto),
+        passwordHash,
         services: { create: dto.serviceIds.map((serviceId) => ({ serviceId })) },
         shifts: { create: this.shifts(dto) },
       },
       include,
-    });
+    }).catch(uniqueEmail);
     return serialize(p);
   }
 
   async update(establishmentId: string, id: string, dto: ProfessionalDto) {
     await this.ensure(establishmentId, id);
     await this.validate(establishmentId, dto);
+    await this.ensureEmailFree(dto.email, id);
+    // Senha nova: troca e encerra as sessões abertas do profissional
+    const access = dto.password ? { passwordHash: await bcrypt.hash(dto.password, 10), sessionVersion: { increment: 1 } } : {};
     const p = await this.prisma.$transaction(async (tx) => {
       await tx.professionalService.deleteMany({ where: { professionalId: id } });
       await tx.workShift.deleteMany({ where: { professionalId: id } });
@@ -64,12 +88,13 @@ export class ProfessionalsService {
         where: { id },
         data: {
           ...this.base(dto),
+          ...access,
           services: { create: dto.serviceIds.map((serviceId) => ({ serviceId })) },
           shifts: { create: this.shifts(dto) },
         },
         include,
       });
-    });
+    }).catch(uniqueEmail);
     return serialize(p);
   }
 
@@ -116,11 +141,76 @@ export class ProfessionalsService {
     return { deleted: true };
   }
 
+  // ---- Perfil do próprio profissional ----
+
+  /** Quem está logado: o admin só recebe o papel; o profissional recebe o perfil e os serviços que pode escolher */
+  async me(user: AuthUser) {
+    if (user.role === 'admin') return { role: 'admin' as const };
+    const [pro, services] = await Promise.all([
+      this.prisma.professional.findUniqueOrThrow({ where: { id: user.professionalId! }, include }),
+      this.prisma.service.findMany({ where: { establishmentId: user.establishmentId, active: true }, orderBy: { createdAt: 'asc' } }),
+    ]);
+    return {
+      role: 'professional' as const,
+      professional: serialize(pro),
+      services: services.map((s) => ({ id: s.id, name: s.name, durationMin: s.durationMin, priceCents: s.priceCents })),
+    };
+  }
+
+  async updateMe(user: AuthUser, dto: MyProfileDto) {
+    const id = this.professionalOnly(user);
+    if (dto.serviceIds.length) {
+      const owned = await this.prisma.service.count({ where: { establishmentId: user.establishmentId, active: true, id: { in: dto.serviceIds } } });
+      if (owned !== new Set(dto.serviceIds).size) throw new BadRequestException('Serviço inválido.');
+    }
+    const email = dto.email.trim().toLowerCase();
+    await this.ensureEmailFree(email, id);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.professionalService.deleteMany({ where: { professionalId: id } });
+      await tx.professional.update({
+        where: { id },
+        data: {
+          name: dto.name.trim(),
+          phone: dto.phone.trim(),
+          email,
+          services: { create: [...new Set(dto.serviceIds)].map((serviceId) => ({ serviceId })) },
+        },
+      });
+    }).catch(uniqueEmail);
+    return this.me(user);
+  }
+
+  /** Troca a própria senha: encerra as outras sessões e devolve um token novo para esta */
+  async changeMyPassword(user: AuthUser, dto: ChangePasswordDto) {
+    const id = this.professionalOnly(user);
+    const pro = await this.prisma.professional.findUniqueOrThrow({ where: { id } });
+    if (!pro.passwordHash || !(await bcrypt.compare(dto.currentPassword, pro.passwordHash))) {
+      // 400, não 401: o app trata 401 como sessão expirada e deslogaria
+      throw new BadRequestException('A senha atual não confere.');
+    }
+    const updated = await this.prisma.professional.update({
+      where: { id },
+      data: { passwordHash: await bcrypt.hash(dto.newPassword, 10), sessionVersion: { increment: 1 } },
+    });
+    return { token: await this.jwt.signAsync(professionalPayload(updated)) };
+  }
+
+  private professionalOnly(user: AuthUser) {
+    if (user.role !== 'professional' || !user.professionalId) throw new ForbiddenException('Disponível apenas para profissionais.');
+    return user.professionalId;
+  }
+
+  private async ensureEmailFree(email: string, exceptProfessionalId?: string) {
+    if (await emailTaken(this.prisma, email.trim().toLowerCase(), exceptProfessionalId)) {
+      throw new ConflictException('Este e-mail já é usado para entrar no Kliq. Use outro.');
+    }
+  }
+
   private base(dto: ProfessionalDto) {
     return {
       name: dto.name.trim(),
-      phone: dto.phone?.trim() || null,
-      email: dto.email?.trim().toLowerCase() || null,
+      phone: dto.phone.trim(),
+      email: dto.email.trim().toLowerCase(),
       active: dto.active ?? true,
     };
   }

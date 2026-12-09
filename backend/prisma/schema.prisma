@@ -97,6 +97,10 @@ model Professional {
   phone           String?
   email           String?
   active          Boolean       @default(true)
+  /// senha de acesso do profissional (null = sem acesso). E-mail de login é único entre quem tem senha.
+  passwordHash    String?
+  /// sobe quando a senha muda: derruba as sessões antigas
+  sessionVersion  Int           @default(0)
   createdAt       DateTime      @default(now())
 
   services     ProfessionalService[]

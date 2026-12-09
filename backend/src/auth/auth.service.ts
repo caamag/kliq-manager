@@ -3,6 +3,29 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service';
 import { LoginDto, RegisterDto } from './auth.dto';
+import { AuthPayload } from './auth.guard';
+
+const WRONG_LOGIN = 'E-mail ou senha incorretos.';
+
+/** E-mail já usado para entrar no Kliq: por um admin ou por um profissional com acesso */
+export async function emailTaken(prisma: PrismaService, email: string, exceptProfessionalId?: string) {
+  const [est, pro] = await Promise.all([
+    prisma.establishment.findUnique({ where: { email }, select: { id: true } }),
+    prisma.professional.findFirst({
+      where: { email, passwordHash: { not: null }, ...(exceptProfessionalId ? { id: { not: exceptProfessionalId } } : {}) },
+      select: { id: true },
+    }),
+  ]);
+  return Boolean(est || pro);
+}
+
+export const professionalPayload = (p: { id: string; establishmentId: string; email: string | null; sessionVersion: number }): AuthPayload => ({
+  sub: p.establishmentId,
+  email: p.email ?? '',
+  role: 'professional',
+  pid: p.id,
+  ver: p.sessionVersion,
+});
 
 export function slugify(text: string): string {
   return text
@@ -23,7 +46,7 @@ export class AuthService {
 
   async register(dto: RegisterDto) {
     const email = dto.email.trim().toLowerCase();
-    if (await this.prisma.establishment.findUnique({ where: { email } })) {
+    if (await emailTaken(this.prisma, email)) {
       throw new ConflictException('Já existe uma conta com este e-mail.');
     }
     const slug = await this.uniqueSlug(dto.slug ?? slugify(dto.name));
@@ -46,19 +69,26 @@ export class AuthService {
         },
       },
     });
-    return this.session(est.id, est.email);
+    return this.session({ sub: est.id, email: est.email, role: 'admin' });
   }
 
   async login(dto: LoginDto) {
-    const est = await this.prisma.establishment.findUnique({ where: { email: dto.email.trim().toLowerCase() } });
-    if (!est || !(await bcrypt.compare(dto.password, est.passwordHash))) {
-      throw new UnauthorizedException('E-mail ou senha incorretos.');
+    const email = dto.email.trim().toLowerCase();
+    const est = await this.prisma.establishment.findUnique({ where: { email } });
+    if (est) {
+      if (!(await bcrypt.compare(dto.password, est.passwordHash))) throw new UnauthorizedException(WRONG_LOGIN);
+      return this.session({ sub: est.id, email: est.email, role: 'admin' });
     }
-    return this.session(est.id, est.email);
+    // Profissional com acesso: o índice único garante no máximo um
+    const pro = await this.prisma.professional.findFirst({ where: { email, passwordHash: { not: null } } });
+    if (!pro?.passwordHash || !(await bcrypt.compare(dto.password, pro.passwordHash))) {
+      throw new UnauthorizedException(WRONG_LOGIN);
+    }
+    return this.session(professionalPayload(pro));
   }
 
-  private async session(id: string, email: string) {
-    const token = await this.jwt.signAsync({ sub: id, email });
+  private async session(payload: AuthPayload) {
+    const token = await this.jwt.signAsync(payload);
     return { token };
   }
 

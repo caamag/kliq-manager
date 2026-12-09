@@ -5,10 +5,10 @@ import { api } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import type { Establishment } from '../../lib/types'
 import { maskPhone } from '../../lib/format'
-import { Alert, Avatar, PageHeader } from '../../components/ui'
+import { Alert, Avatar, PageHeader, ReadOnlyNote } from '../../components/ui'
 
 export default function Settings() {
-  const { establishment, setEstablishment } = useAuth()
+  const { establishment, setEstablishment, isAdmin } = useAuth()
   const est = establishment!
   const [name, setName] = useState(est.name)
   const [slug, setSlug] = useState(est.slug)
@@ -45,7 +45,10 @@ export default function Settings() {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-7">
-      <PageHeader eyebrow="Conta" title="Estabelecimento" description="Essas informações aparecem na página de agendamento e no comprovante do cliente." actions={saveButton} />
+      {/* Profissional: tudo desativado, só para ver */}
+      <fieldset disabled={!isAdmin} className="contents">
+      <PageHeader eyebrow="Conta" title="Estabelecimento" description="Essas informações aparecem na página de agendamento e no comprovante do cliente." actions={isAdmin ? saveButton : undefined} />
+      {!isAdmin && <ReadOnlyNote />}
 
       <div className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
         <div className="stagger flex min-w-0 flex-col gap-5">
@@ -119,7 +122,8 @@ export default function Settings() {
           </section>
         </aside>
       </div>
-      <div className="sm:hidden">{saveButton}</div>
+      {isAdmin && <div className="sm:hidden">{saveButton}</div>}
+      </fieldset>
     </form>
   )
 }

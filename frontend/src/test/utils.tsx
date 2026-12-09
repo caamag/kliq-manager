@@ -91,8 +91,8 @@ export const services = [
 const allWeek = (start = '09:00', end = '18:00') => [1, 2, 3, 4, 5, 6, 0].map((weekday) => ({ weekday, start, end }))
 
 export const professionals = [
-  { id: 'pro-1', name: 'Rafael Oliveira', phone: '(11) 91234-5678', email: 'rafael@exemplo.com', active: true, serviceIds: ['svc-1', 'svc-2'], shifts: allWeek() },
-  { id: 'pro-2', name: 'Diego Santos', phone: null, email: null, active: true, serviceIds: ['svc-1'], shifts: allWeek('10:00', '19:00').slice(0, 3) },
+  { id: 'pro-1', name: 'Rafael Oliveira', phone: '(11) 91234-5678', email: 'rafael@exemplo.com', active: true, hasAccess: true, serviceIds: ['svc-1', 'svc-2'], shifts: allWeek() },
+  { id: 'pro-2', name: 'Diego Santos', phone: '(11) 93333-2222', email: 'diego@exemplo.com', active: true, hasAccess: false, serviceIds: ['svc-1'], shifts: allWeek('10:00', '19:00').slice(0, 3) },
 ]
 
 export const appointment = (over: Record<string, unknown> = {}) => ({
@@ -113,4 +113,18 @@ export const appointment = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 
-export const authHandlers = [{ path: '/establishment', reply: () => establishment }]
+export const authHandlers = [
+  { path: '/establishment', reply: () => establishment },
+  { path: '/me', reply: () => ({ role: 'admin' }) },
+]
+
+/** Sessão de um profissional (Rafael), com os serviços que pode escolher no perfil */
+export const proMe = () => ({
+  role: 'professional' as const,
+  professional: professionals[0],
+  services: services.filter((s) => s.active).map(({ id, name, durationMin, priceCents }) => ({ id, name, durationMin, priceCents })),
+})
+export const proHandlers = [
+  { path: '/establishment', reply: () => establishment },
+  { path: '/me', reply: () => proMe() },
+]
