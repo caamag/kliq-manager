@@ -6,7 +6,14 @@ import { CalendarCheck, Check, TrendingUp } from 'lucide-react'
  * Esquerda: ilustração clara da marca (peças do símbolo se encaixando + cartões flutuantes).
  * Direita: painel noite com o formulário. Uma curva orgânica separa os dois lados.
  */
-export default function AuthShell({ title, subtitle, children, footer }: { title: string; subtitle: string; children: ReactNode; footer: ReactNode }) {
+export default function AuthShell({ title, subtitle, children, footer, extra }: {
+  title: string
+  subtitle: string
+  children: ReactNode
+  footer: ReactNode
+  /** Abaixo do rodapé (ex.: botão Baixar Kliq no login) */
+  extra?: ReactNode
+}) {
   return (
     <main className="relative flex min-h-svh items-stretch justify-center overflow-hidden bg-noite sm:items-center sm:px-4 sm:py-12">
       {/* Fundo: bolhas e brilho verde como no site */}
@@ -45,6 +52,7 @@ export default function AuthShell({ title, subtitle, children, footer }: { title
           </div>
           <div className="enter-right">{children}</div>
           <p className="text-sm text-salvia-clara">{footer}</p>
+          {extra}
         </section>
       </div>
     </main>

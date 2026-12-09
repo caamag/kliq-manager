@@ -6,6 +6,16 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
       "port": 5173
+    },
+    {
+      "name": "kliq-pwa",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "concurrently", "-n", "api,web", "-c", "green,cyan",
+        "npm --prefix backend run dev",
+        "npm --prefix frontend run build && npm --prefix frontend run preview -- --port 4173 --strictPort"
+      ],
+      "port": 4173
     }
   ]
 }
