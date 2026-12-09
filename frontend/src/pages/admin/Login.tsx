@@ -3,6 +3,7 @@ import { Link, Navigate } from 'react-router-dom'
 import { ArrowRight, Loader2 } from 'lucide-react'
 import { useAuth } from '../../lib/auth'
 import AuthShell from '../../components/AuthShell'
+import InstallApp from '../../components/InstallApp'
 import { Alert, PasswordInput } from '../../components/ui'
 
 export default function Login() {
@@ -32,6 +33,7 @@ export default function Login() {
       title="Entrar"
       subtitle="Acesse a agenda do seu estabelecimento."
       footer={<>Ainda não tem conta? <Link to="/admin/cadastro" className="font-semibold">Criar conta grátis</Link></>}
+      extra={<InstallApp surface="musgo" />}
     >
       <form onSubmit={submit} className="flex flex-col gap-4">
         <label className="field-label">

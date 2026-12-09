@@ -16,6 +16,13 @@ describe('Login, cadastro e layout do admin', () => {
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
   })
 
+  it('o login oferece baixar o Kliq', async () => {
+    mockApi([])
+    const { user } = renderApp('/admin/login', { loggedIn: false })
+    await user.click(await screen.findByRole('button', { name: 'Baixar Kliq' }))
+    expect(screen.getByRole('heading', { name: 'Instalar o Kliq' })).toBeInTheDocument()
+  })
+
   it('entra com e-mail e senha e mostra a abertura da marca', async () => {
     const { calls } = mockApi([{ method: 'POST', path: '/auth/login', reply: () => ({ token: 'novo' }) }, ...agendaHandlers])
     const { user } = renderApp('/admin/login', { loggedIn: false })

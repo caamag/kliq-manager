@@ -3,6 +3,7 @@ import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { BarChart3, Building2, CalendarDays, Clock, LogOut, Menu, Package, QrCode, UserRound, Users, X } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import BrandIntro from './brand/BrandIntro'
+import InstallApp from './InstallApp'
 import { Avatar, Spinner, useScrollLock } from './ui'
 
 const NAV = [
@@ -117,18 +118,21 @@ export default function AdminLayout() {
             ))}
           </ul>
 
-          {establishment && (
-            <div className="mt-auto flex items-center gap-3 rounded-2xl border border-borda-escura p-3.5">
-              <Avatar name={pro ? pro.name : establishment.name} dark />
-              <div className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-semibold">{pro ? pro.name : establishment.name}</span>
-                <span className="truncate text-xs text-salvia-clara">{pro ? `Profissional · ${establishment.name}` : establishment.email}</span>
+          <div className="mt-auto flex flex-col gap-3">
+            <InstallApp />
+            {establishment && (
+              <div className="flex items-center gap-3 rounded-2xl border border-borda-escura p-3.5">
+                <Avatar name={pro ? pro.name : establishment.name} dark />
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-sm font-semibold">{pro ? pro.name : establishment.name}</span>
+                  <span className="truncate text-xs text-salvia-clara">{pro ? `Profissional · ${establishment.name}` : establishment.email}</span>
+                </div>
+                <button type="button" onClick={logout} aria-label="Sair" className="inline-flex h-10 w-10 items-center justify-center rounded-full text-salvia-clara hover:bg-musgo hover:text-white">
+                  <LogOut size={18} />
+                </button>
               </div>
-              <button type="button" onClick={logout} aria-label="Sair" className="inline-flex h-10 w-10 items-center justify-center rounded-full text-salvia-clara hover:bg-musgo hover:text-white">
-                <LogOut size={18} />
-              </button>
-            </div>
-          )}
+            )}
+          </div>
         </nav>
 
         <main className="min-w-0 flex-1 px-4 pb-16 pt-8 sm:px-8 lg:px-12 lg:pt-10">
