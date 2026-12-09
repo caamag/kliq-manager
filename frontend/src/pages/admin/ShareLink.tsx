@@ -4,7 +4,7 @@ import { useAuth } from '../../lib/auth'
 import { PageHeader } from '../../components/ui'
 
 export default function ShareLink() {
-  const { establishment } = useAuth()
+  const { establishment, isAdmin } = useAuth()
   const url = `${window.location.origin}/b/${establishment!.slug}`
   const [qr, setQr] = useState('')
   const [copied, setCopied] = useState(false)
@@ -54,7 +54,7 @@ export default function ShareLink() {
               <ExternalLink size={16} /> Abrir página
             </a>
           </div>
-          <p className="text-sm text-ardosia">Para mudar o final do link, acesse <strong>Estabelecimento</strong>.</p>
+          {isAdmin && <p className="text-sm text-ardosia">Para mudar o final do link, acesse <strong>Estabelecimento</strong>.</p>}
         </section>
 
         <section className="flex flex-[1_1_300px] flex-col items-center gap-5 rounded-[20px] bg-noite p-7 text-center text-white shadow-[0_24px_48px_-24px_rgba(25,86,9,.55)]">

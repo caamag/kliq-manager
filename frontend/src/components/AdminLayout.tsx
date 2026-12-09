@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
-import { BarChart3, Building2, CalendarDays, Clock, LogOut, Menu, Package, QrCode, Users, X } from 'lucide-react'
+import { BarChart3, Building2, CalendarDays, Clock, LogOut, Menu, Package, QrCode, UserRound, Users, X } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import BrandIntro from './brand/BrandIntro'
 import { Avatar, Spinner, useScrollLock } from './ui'
@@ -15,13 +15,24 @@ const NAV = [
   { to: '/admin/estabelecimento', label: 'Estabelecimento', icon: Building2 },
 ]
 
+/** Menu do profissional: a própria agenda, telas só de leitura e o perfil */
+const PRO_NAV = [
+  { to: '/admin', label: 'Minha agenda', icon: CalendarDays, end: true },
+  { to: '/admin/funcionamento', label: 'Funcionamento', icon: Clock },
+  { to: '/admin/link', label: 'Link e QR code', icon: QrCode },
+  { to: '/admin/estabelecimento', label: 'Estabelecimento', icon: Building2 },
+  { to: '/admin/perfil', label: 'Meu perfil', icon: UserRound },
+]
+
 const INTRO_KEY = 'kliq.intro'
 const introSeen = () => {
   try { return sessionStorage.getItem(INTRO_KEY) === '1' } catch { return false }
 }
 
 export default function AdminLayout() {
-  const { establishment, loading, logout } = useAuth()
+  const { establishment, me, loading, logout } = useAuth()
+  const pro = me?.role === 'professional' ? me.professional : null
+  const nav = pro ? PRO_NAV : NAV
   const [showIntro, setShowIntro] = useState(() => !introSeen())
   // A página só anima depois que a cortina da abertura começa a subir
   const [ready, setReady] = useState(() => introSeen())
@@ -66,7 +77,7 @@ export default function AdminLayout() {
 
         <nav
           id="admin-nav"
-          aria-label="Menu do admin"
+          aria-label="Menu principal"
           className={`${menuOpen ? 'flex' : 'hidden'} flex-col gap-8 bg-noite px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-white max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:h-[100dvh] max-lg:overflow-y-auto max-lg:overscroll-contain lg:sticky lg:top-0 lg:flex lg:h-svh lg:w-[272px] lg:shrink-0 lg:pt-7`}
         >
           {/* Celular: o menu é uma tela cheia, com o próprio topo e o botão de fechar sempre visíveis */}
@@ -88,7 +99,7 @@ export default function AdminLayout() {
             className="ml-2 hidden h-auto w-[200px] lg:block"
           />
           <ul className={`nav-enter flex flex-col gap-1 ${ready ? 'is-ready' : ''}`}>
-            {NAV.map(({ to, label, icon: Icon, end }) => (
+            {nav.map(({ to, label, icon: Icon, end }) => (
               <li key={to}>
                 <NavLink
                   to={to}
@@ -108,10 +119,10 @@ export default function AdminLayout() {
 
           {establishment && (
             <div className="mt-auto flex items-center gap-3 rounded-2xl border border-borda-escura p-3.5">
-              <Avatar name={establishment.name} dark />
+              <Avatar name={pro ? pro.name : establishment.name} dark />
               <div className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-semibold">{establishment.name}</span>
-                <span className="truncate text-xs text-salvia-clara">{establishment.email}</span>
+                <span className="truncate text-sm font-semibold">{pro ? pro.name : establishment.name}</span>
+                <span className="truncate text-xs text-salvia-clara">{pro ? `Profissional · ${establishment.name}` : establishment.email}</span>
               </div>
               <button type="button" onClick={logout} aria-label="Sair" className="inline-flex h-10 w-10 items-center justify-center rounded-full text-salvia-clara hover:bg-musgo hover:text-white">
                 <LogOut size={18} />
@@ -121,7 +132,7 @@ export default function AdminLayout() {
         </nav>
 
         <main className="min-w-0 flex-1 px-4 pb-16 pt-8 sm:px-8 lg:px-12 lg:pt-10">
-          {loading || !establishment ? (
+          {loading || !establishment || !me ? (
             <Spinner />
           ) : (
             // key = rota: cada troca de tela refaz a animação de entrada

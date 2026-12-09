@@ -17,13 +17,17 @@ export class ProfessionalDto {
   @IsString() @MinLength(2) @MaxLength(80)
   name: string;
 
-  @IsOptional() @IsString() @MaxLength(30)
-  phone?: string;
+  @IsString() @MinLength(8, { message: 'Informe o telefone.' }) @MaxLength(30)
+  phone: string;
 
+  @IsEmail({}, { message: 'Informe um e-mail válido.' }) @MaxLength(120)
+  email: string;
+
+  /** Senha de acesso: obrigatória ao criar; ao editar, vazio mantém a atual */
   @IsOptional()
-  @ValidateIf((o) => o.email !== '')
-  @IsEmail({}, { message: 'Informe um e-mail válido.' })
-  email?: string;
+  @ValidateIf((o) => o.password !== '')
+  @IsString() @MinLength(8, { message: 'A senha precisa ter pelo menos 8 caracteres.' }) @MaxLength(100)
+  password?: string;
 
   @IsOptional() @IsBoolean()
   active?: boolean;
@@ -46,4 +50,27 @@ export class TimeOffDto {
 
   @IsOptional() @IsString() @MaxLength(80)
   reason?: string;
+}
+
+/** O que o próprio profissional pode mudar no perfil */
+export class MyProfileDto {
+  @IsString() @MinLength(2) @MaxLength(80)
+  name: string;
+
+  @IsString() @MinLength(8, { message: 'Informe o telefone.' }) @MaxLength(30)
+  phone: string;
+
+  @IsEmail({}, { message: 'Informe um e-mail válido.' }) @MaxLength(120)
+  email: string;
+
+  @IsArray() @IsUUID('4', { each: true })
+  serviceIds: string[];
+}
+
+export class ChangePasswordDto {
+  @IsString() @MaxLength(100)
+  currentPassword: string;
+
+  @IsString() @MinLength(8, { message: 'A nova senha precisa ter pelo menos 8 caracteres.' }) @MaxLength(100)
+  newPassword: string;
 }

@@ -27,9 +27,16 @@ export type Professional = {
   phone: string | null
   email: string | null
   active: boolean
+  /** tem senha de acesso à plataforma */
+  hasAccess: boolean
   serviceIds: string[]
   shifts: Shift[]
 }
+
+/** Quem está logado */
+export type Me =
+  | { role: 'admin' }
+  | { role: 'professional'; professional: Professional; services: Pick<Service, 'id' | 'name' | 'durationMin' | 'priceCents'>[] }
 
 export type Appointment = {
   id: string

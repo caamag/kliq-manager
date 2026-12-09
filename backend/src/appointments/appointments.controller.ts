@@ -1,5 +1,5 @@
 import { Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
-import { AuthGuard, EstablishmentId } from '../auth/auth.guard';
+import { AllowProfessional, AuthGuard, AuthUser, CurrentUser, EstablishmentId } from '../auth/auth.guard';
 import { PrismaService } from '../prisma/prisma.service';
 import { BookingDto, ListQueryDto, SlotsQueryDto } from './appointments.dto';
 import { SchedulingService, serializeAppointment } from './scheduling.service';
@@ -14,10 +14,16 @@ export class AppointmentsController {
     private readonly scheduling: SchedulingService,
   ) {}
 
+  /** O profissional só enxerga os próprios agendamentos (inclusive os cancelados) */
   @Get()
-  async list(@EstablishmentId() est: string, @Query() q: ListQueryDto) {
+  @AllowProfessional()
+  async list(@CurrentUser() user: AuthUser, @Query() q: ListQueryDto) {
     const list = await this.prisma.appointment.findMany({
-      where: { establishmentId: est, date: { gte: q.from, lte: q.to } },
+      where: {
+        establishmentId: user.establishmentId,
+        ...(user.role === 'professional' ? { professionalId: user.professionalId! } : {}),
+        date: { gte: q.from, lte: q.to },
+      },
       include,
       orderBy: [{ date: 'asc' }, { startMin: 'asc' }],
     });

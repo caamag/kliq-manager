@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Patch, Put, UseGuards } from '@nestjs/common';
-import { AuthGuard, EstablishmentId } from '../auth/auth.guard';
+import { AllowProfessional, AuthGuard, EstablishmentId } from '../auth/auth.guard';
 import { UpdateEstablishmentDto, UpdateHoursDto } from './establishment.dto';
 import { EstablishmentService } from './establishment.service';
 
@@ -8,7 +8,9 @@ import { EstablishmentService } from './establishment.service';
 export class EstablishmentController {
   constructor(private readonly service: EstablishmentService) {}
 
+  /** Leitura liberada para o profissional (telas de estabelecimento, funcionamento e QR code) */
   @Get()
+  @AllowProfessional()
   get(@EstablishmentId() id: string) {
     return this.service.get(id);
   }

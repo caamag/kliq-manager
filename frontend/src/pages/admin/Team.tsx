@@ -63,7 +63,7 @@ export default function Team() {
   async function removePro(p: Professional) {
     const ok = await ask({
       title: 'Remover profissional?',
-      message: <><strong className="text-noite">{p.name}</strong> sai da equipe e todos os agendamentos com esse profissional também são apagados. Não dá para desfazer.</>,
+      message: <><strong className="text-noite">{p.name}</strong> sai da equipe, o acesso dele à plataforma é encerrado na hora e todos os agendamentos com esse profissional também são apagados. Não dá para desfazer.</>,
       confirmLabel: 'Remover profissional',
     })
     if (!ok) return
@@ -73,12 +73,18 @@ export default function Team() {
 
   /** Liga/desliga um serviço para um profissional direto na tabela "Quem faz o quê" */
   async function toggle(p: Professional, serviceId: string) {
+    // Cadastros antigos sem e-mail/telefone: completa no formulário antes
+    if (!p.email || !p.phone) {
+      setError(`Complete o e-mail e o telefone de ${p.name} para continuar.`)
+      setEditing({ kind: 'pro', item: p })
+      return
+    }
     const serviceIds = p.serviceIds.includes(serviceId) ? p.serviceIds.filter((x) => x !== serviceId) : [...p.serviceIds, serviceId]
     setPros((list) => list.map((x) => (x.id === p.id ? { ...x, serviceIds } : x)))
     try {
       await api(`/professionals/${p.id}`, {
         method: 'PUT',
-        json: { name: p.name, phone: p.phone || undefined, email: p.email || undefined, active: p.active, serviceIds, shifts: p.shifts },
+        json: { name: p.name, phone: p.phone, email: p.email, active: p.active, serviceIds, shifts: p.shifts },
       })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não foi possível atualizar.')
@@ -210,7 +216,10 @@ export default function Team() {
                       <Avatar name={p.name} size={44} />
                       <div className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate font-semibold">{p.name}</span>
-                        <span className="truncate text-sm text-ardosia">{p.serviceIds.length} serviço(s){p.phone ? ` · ${p.phone}` : ''}</span>
+                        <span className="flex min-w-0 items-center gap-1.5 text-sm text-ardosia">
+                          {!p.hasAccess && <span className="shrink-0 rounded-full bg-amber-100 px-2 py-px text-[11px] font-semibold text-amber-900">Sem acesso</span>}
+                          <span className="truncate">{p.serviceIds.length} serviço(s){p.phone ? ` · ${p.phone}` : ''}</span>
+                        </span>
                       </div>
                       {offToday.has(p.id) ? (
                         <span className="hidden whitespace-nowrap rounded-full bg-[#F3F9DC] px-2.5 py-1 text-xs font-semibold text-noite sm:inline-flex">De folga hoje</span>

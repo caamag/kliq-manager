@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Link } from 'react-router-dom'
 import { CalendarCheck, CalendarDays, CalendarX2, ChevronLeft, ChevronRight, Clock, Loader2, Phone, Plus, Wallet, X } from 'lucide-react'
 import { api } from '../../lib/api'
+import { useAuth } from '../../lib/auth'
 import type { Appointment, Professional, Service } from '../../lib/types'
 import { EMAIL_RE, WEEKDAYS_SHORT, addDays, brl, longDate, maskPhone, monthName, monthRange, onlyDigits, todayLocal, weekdayOf } from '../../lib/format'
 import { Alert, Avatar, EmptyState, Modal, PageHeader, Spinner, useConfirm } from '../../components/ui'
@@ -44,6 +45,8 @@ const nowMinutes = () => {
 }
 
 export default function Agenda() {
+  // Profissional: só leitura e só os próprios agendamentos (o servidor já filtra)
+  const { isAdmin } = useAuth()
   const today = todayLocal()
   const [period, setPeriod] = useState<Period>({ kind: 'today' })
   const [proFilter, setProFilter] = useState('')
@@ -68,8 +71,8 @@ export default function Agenda() {
       const [a, m, p, s] = await Promise.all([
         api<Appointment[]>(`/appointments?from=${from}&to=${to}`),
         api<Appointment[]>(`/appointments?from=${calFrom}&to=${calTo}`),
-        api<Professional[]>('/professionals'),
-        api<Service[]>('/services'),
+        isAdmin ? api<Professional[]>('/professionals') : Promise.resolve([]),
+        isAdmin ? api<Service[]>('/services') : Promise.resolve([]),
       ])
       setAppts(a)
       setMonthAppts(m)
@@ -80,7 +83,7 @@ export default function Agenda() {
     } finally {
       setLoading(false)
     }
-  }, [from, to, calFrom, calTo])
+  }, [from, to, calFrom, calTo, isAdmin])
 
   useEffect(() => {
     load()
@@ -121,16 +124,20 @@ export default function Agenda() {
     load()
   }
 
-  const ready = pros.length > 0 && services.length > 0
+  const ready = !isAdmin || (pros.length > 0 && services.length > 0)
 
   return (
     <div className="flex flex-col gap-7">
       <PageHeader
-        eyebrow="Agenda"
-        title="Seus agendamentos"
-        description="Filtre por período ou profissional e use o calendário para ver o mês inteiro e o próximo."
+        eyebrow={isAdmin ? 'Agenda' : 'Minha agenda'}
+        title={isAdmin ? 'Seus agendamentos' : 'Seus atendimentos'}
+        description={
+          isAdmin
+            ? 'Filtre por período ou profissional e use o calendário para ver o mês inteiro e o próximo.'
+            : 'Sua agenda completa, inclusive os cancelados. Use o calendário para ver o mês inteiro e o próximo.'
+        }
         actions={
-          <button type="button" className="btn-primary" onClick={() => setCreating(true)} disabled={!ready}>
+          isAdmin && <button type="button" className="btn-primary" onClick={() => setCreating(true)} disabled={!ready}>
             Novo agendamento
             <span className="btn-dot"><Plus size={16} /></span>
           </button>
@@ -173,13 +180,13 @@ export default function Agenda() {
                 </button>
               </span>
             )}
-            <label className="ml-auto w-full sm:w-auto">
+            {isAdmin && <label className="ml-auto w-full sm:w-auto">
               <span className="sr-only">Profissional</span>
               <select className="field min-h-[44px] rounded-full py-0 text-sm sm:w-56" value={proFilter} onChange={(e) => setProFilter(e.target.value)}>
                 <option value="">Todos os profissionais</option>
                 {pros.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
-            </label>
+            </label>}
           </div>
 
           {/* Métricas do período */}
@@ -230,7 +237,7 @@ export default function Agenda() {
                       <span className="hidden shrink-0 sm:inline">{visible.filter((a) => a.date === date && a.status === 'CONFIRMED').length} confirmado(s)</span>
                     </h3>
                     <ul className="flex flex-col divide-y divide-borda">
-                      {items.map((a) => <Row key={a.id} a={a} onCancel={() => cancel(a)} />)}
+                      {items.map((a) => <Row key={a.id} a={a} onCancel={isAdmin ? () => cancel(a) : undefined} showPro={isAdmin} />)}
                     </ul>
                   </div>
                 ))
@@ -302,7 +309,7 @@ export default function Agenda() {
   )
 }
 
-function Row({ a, onCancel }: { a: Appointment; onCancel: () => void }) {
+function Row({ a, onCancel, showPro }: { a: Appointment; onCancel?: () => void; showPro: boolean }) {
   const off = a.status === 'CANCELLED'
   return (
     <li className={`flex flex-wrap items-center gap-x-3 gap-y-2 py-3.5 sm:flex-nowrap ${off ? 'opacity-60' : ''}`}>
@@ -314,10 +321,12 @@ function Row({ a, onCancel }: { a: Appointment; onCancel: () => void }) {
         <span className="truncate font-semibold">{a.customerName}</span>
         <span className="truncate text-sm text-ardosia">{a.service.name} · {a.code}</span>
       </div>
-      <span className="flex min-w-0 items-center gap-2 text-sm sm:w-[150px] sm:shrink-0">
-        <Avatar name={a.professional.name} size={28} />
-        <span className="truncate">{a.professional.name}</span>
-      </span>
+      {showPro && (
+        <span className="flex min-w-0 items-center gap-2 text-sm sm:w-[150px] sm:shrink-0">
+          <Avatar name={a.professional.name} size={28} />
+          <span className="truncate">{a.professional.name}</span>
+        </span>
+      )}
       <span
         className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${
           off ? 'bg-ardosia/10 text-ardosia' : 'bg-lima/40 text-noite'
@@ -329,7 +338,7 @@ function Row({ a, onCancel }: { a: Appointment; onCancel: () => void }) {
         <a href={`tel:+55${a.customerPhone}`} className="btn-icon h-9 w-9" aria-label={`Ligar para ${a.customerName}`} title={maskPhone(a.customerPhone)}>
           <Phone size={15} />
         </a>
-        {!off && (
+        {!off && onCancel && (
           <button type="button" onClick={onCancel} className="btn-icon h-9 w-9 hover:border-red-300 hover:text-red-700" aria-label={`Cancelar agendamento de ${a.customerName}`}>
             <X size={15} />
           </button>
