@@ -8,7 +8,8 @@
 
 export type PlanId = 'standard' | 'pro'
 export type BillingPeriod = 'monthly' | 'annual'
-export type PaymentMethod = 'pix' | 'card'
+/** Apple Pay e Google Pay são carteiras sobre o cartão: mesma tarifa do cartão no Stripe */
+export type PaymentMethod = 'pix' | 'card' | 'apple_pay' | 'google_pay'
 /** Telas do admin que dependem de plano */
 export type Feature = 'agenda' | 'equipe' | 'funcionamento' | 'estabelecimento' | 'produtos' | 'resultados'
 

@@ -37,7 +37,7 @@ export default function Subscription() {
           {step === 'plan'
             ? 'Comece com o essencial ou leve o Kliq completo. Você pode mudar de plano quando quiser.'
             : step === 'payment'
-              ? 'Pague com Pix à vista ou no cartão de crédito.'
+              ? 'Pague com Apple Pay, Google Pay, Pix à vista ou cartão de crédito.'
               : 'Sua assinatura está ativa.'}
         </p>
         <Steps step={step} />
@@ -233,6 +233,12 @@ function Payment({ plan, period, method, onMethod, onBack, onDone }: {
           <ArrowLeft size={16} /> Trocar de plano
         </button>
 
+        <ExpressCheckout plan={plan} period={period} onPaid={(wallet) => { onMethod(wallet); onDone() }} />
+
+        <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.12em] text-salvia" aria-hidden="true">
+          <span className="h-px flex-1 bg-borda" /> ou pague com <span className="h-px flex-1 bg-borda" />
+        </div>
+
         <div role="radiogroup" aria-label="Forma de pagamento" className="grid gap-3 sm:grid-cols-2">
           <MethodOption
             active={method === 'pix'}
@@ -250,12 +256,93 @@ function Payment({ plan, period, method, onMethod, onBack, onDone }: {
           />
         </div>
 
-        {method === 'pix' ? <PixForm plan={plan} period={period} onDone={onDone} /> : <CardForm plan={plan} period={period} onDone={onDone} />}
+        {method === 'pix' && <PixForm plan={plan} period={period} onDone={onDone} />}
+        {method === 'card' && <CardForm plan={plan} period={period} onDone={onDone} />}
       </section>
 
       <Summary plan={plan} period={period} className="order-1 lg:order-2 lg:sticky lg:top-8" />
     </div>
   )
+}
+
+type Wallet = 'apple_pay' | 'google_pay'
+
+const WALLETS: { id: Wallet; label: string }[] = [
+  { id: 'apple_pay', label: 'Apple Pay' },
+  { id: 'google_pay', label: 'Google Pay' },
+]
+
+/**
+ * Pagamento rápido com a carteira do aparelho.
+ * Com o Stripe, vira o Express Checkout Element: cada botão só aparece onde a carteira
+ * existe (Apple Pay no Safari/iPhone/Mac, Google Pay no Chrome/Android). Na demonstração, os dois ficam visíveis.
+ */
+function ExpressCheckout({ plan, period, onPaid }: { plan: Plan; period: BillingPeriod; onPaid: (w: Wallet) => void }) {
+  const [busy, setBusy] = useState<Wallet | null>(null)
+  const total = chargeCents(plan, period)
+
+  async function pay(wallet: Wallet) {
+    setBusy(wallet)
+    try {
+      await startCheckout({ plan: plan.id, period, method: wallet })
+      onPaid(wallet)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-0.5">
+        <h2 className="font-semibold">Pagamento rápido</h2>
+        <p className="text-sm text-ardosia">
+          Confirme com a digital, o rosto ou a senha do aparelho.{' '}
+          {period === 'annual' ? `Cobrança de ${brl(total)} à vista.` : `Cobrança de ${brl(total)} todo mês.`}
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {WALLETS.map((w) => (
+          <button
+            key={w.id}
+            type="button"
+            onClick={() => pay(w.id)}
+            disabled={!!busy}
+            aria-label={`Pagar com ${w.label}`}
+            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-black px-5 text-[15px] font-semibold text-white transition hover:bg-noite disabled:opacity-70"
+          >
+            {busy === w.id ? <Loader2 size={18} className="animate-spin" /> : <WalletMark wallet={w.id} />}
+            <span>{busy === w.id ? 'Confirmando…' : w.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Marca simples para o botão (o Stripe desenha os botões oficiais quando estiver ligado) */
+function WalletMark({ wallet }: { wallet: Wallet }) {
+  if (wallet === 'apple_pay') {
+    return (
+      <svg viewBox="0 0 17 20" width="15" height="18" aria-hidden="true" fill="currentColor">
+        <path d="M14.1 10.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.5 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4ZM11.6 3c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.5-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.4Z" />
+      </svg>
+    )
+  }
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.8Z" />
+      <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24Z" />
+      <path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.3a12 12 0 0 0 0 10.8l4-3.1Z" />
+      <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9Z" />
+    </svg>
+  )
+}
+
+const METHOD_LABEL: Record<PaymentMethod, string> = {
+  pix: 'Pix',
+  card: 'cartão de crédito',
+  apple_pay: 'Apple Pay',
+  google_pay: 'Google Pay',
 }
 
 function MethodOption({ active, onClick, icon: Icon, title, text }: { active: boolean; onClick: () => void; icon: typeof QrCode; title: string; text: string }) {
@@ -463,7 +550,7 @@ function Done({ plan, period, method }: { plan: Plan; period: BillingPeriod; met
       <div className="flex flex-col gap-2">
         <h2 className="text-2xl font-bold">Plano {plan.name} ativado</h2>
         <p className="text-ardosia">
-          {period === 'annual' ? 'Assinatura anual' : 'Assinatura mensal'} paga com {method === 'pix' ? 'Pix' : 'cartão de crédito'}.
+          {period === 'annual' ? 'Assinatura anual' : 'Assinatura mensal'} paga com {METHOD_LABEL[method]}.
           Nesta demonstração, nenhuma cobrança foi feita.
         </p>
       </div>

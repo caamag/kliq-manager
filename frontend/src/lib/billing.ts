@@ -8,6 +8,9 @@ import { chargeCents, getPlan, type BillingPeriod, type PaymentMethod, type Plan
  * 2. O backend cria (ou reaproveita) o Customer do estabelecimento e:
  *    - cartão: Subscription com o Price do plano (o anual parcelado usa installments do cartão);
  *    - Pix: PaymentIntent com payment_method_types ['pix'] e devolve o QR code / copia e cola.
+ *    - Apple Pay / Google Pay: Express Checkout Element; a carteira entrega um cartão tokenizado
+ *      e a cobrança segue como cartão (recorrência mensal inclusa). Apple Pay exige registrar
+ *      o domínio do Kliq no painel do Stripe; os botões só aparecem em aparelhos compatíveis.
  * 3. Os dados do cartão são digitados no Stripe Elements (nunca passam pelo nosso servidor).
  * 4. O webhook do Stripe (invoice.paid, customer.subscription.updated/deleted) grava
  *    plano, status e validade da assinatura na conta; useEntitlements() lê isso.
@@ -33,5 +36,6 @@ export async function startCheckout(req: CheckoutRequest): Promise<PixCharge | C
       expiresAt: new Date(Date.now() + 30 * 60_000),
     }
   }
+  // Cartão digitado ou carteira (Apple Pay / Google Pay): no Stripe, os dois viram cobrança no cartão
   return { kind: 'card', amountCents, installments: req.installments ?? 1 }
 }
