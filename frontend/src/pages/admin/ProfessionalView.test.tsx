@@ -23,10 +23,10 @@ describe('Visão do profissional', () => {
 
     expect(await screen.findByRole('heading', { name: 'Seus atendimentos' })).toBeInTheDocument()
     const nav = within(screen.getByRole('navigation', { name: 'Menu principal' }))
-    for (const item of ['Minha agenda', 'Funcionamento', 'Link e QR code', 'Estabelecimento', 'Meu perfil']) {
+    for (const item of ['Minha agenda', 'Funcionamento', 'Estabelecimento', 'Meu perfil']) {
       expect(nav.getByRole('link', { name: item })).toBeInTheDocument()
     }
-    for (const item of ['Equipe e serviços', 'Produtos', 'Resultados']) {
+    for (const item of ['Equipe e serviços', 'Produtos', 'Resultados', 'Assinatura']) {
       expect(nav.queryByRole('link', { name: item })).not.toBeInTheDocument()
     }
     expect(nav.getByText('Profissional · Barbearia Centro')).toBeInTheDocument()
@@ -59,10 +59,9 @@ describe('Visão do profissional', () => {
     expect(await screen.findByLabelText('Nome do estabelecimento')).toBeDisabled()
     expect(screen.queryByRole('button', { name: /Salvar alterações/ })).not.toBeInTheDocument()
 
-    // QR code continua disponível para baixar
-    await user.click(screen.getByRole('link', { name: 'Link e QR code' }))
-    expect(await screen.findByRole('button', { name: /Baixar cartaz em PDF/ })).toBeInTheDocument()
-    expect(screen.queryByText(/Para mudar o final do link/)).not.toBeInTheDocument()
+    // Link e QR code continuam disponíveis na mesma tela
+    expect(screen.getByRole('button', { name: /Baixar cartaz em PDF/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /Copiar/ })).toBeEnabled()
   })
 
   it('edita o próprio perfil e troca a senha', async () => {

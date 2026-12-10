@@ -1,26 +1,29 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
-import { BarChart3, Building2, CalendarDays, Clock, LogOut, Menu, Package, QrCode, UserRound, Users, X } from 'lucide-react'
+import { BarChart3, Building2, CalendarDays, CircleHelp, Clock, CreditCard, Lock, LogOut, Menu, Package, UserRound, Users, X, type LucideIcon } from 'lucide-react'
 import { useAuth } from '../lib/auth'
+import { useEntitlements, type Feature } from '../lib/plans'
 import BrandIntro from './brand/BrandIntro'
 import InstallApp from './InstallApp'
+import Onboarding, { markOnboardingSeen, onboardingSeen } from './Onboarding'
 import { Avatar, Spinner, useScrollLock } from './ui'
 
-const NAV = [
-  { to: '/admin', label: 'Agenda', icon: CalendarDays, end: true },
-  { to: '/admin/equipe', label: 'Equipe e serviços', icon: Users },
-  { to: '/admin/produtos', label: 'Produtos', icon: Package },
-  { to: '/admin/resultados', label: 'Resultados', icon: BarChart3 },
-  { to: '/admin/funcionamento', label: 'Funcionamento', icon: Clock },
-  { to: '/admin/link', label: 'Link e QR code', icon: QrCode },
-  { to: '/admin/estabelecimento', label: 'Estabelecimento', icon: Building2 },
+type NavItem = { to: string; label: string; icon: LucideIcon; end?: boolean; feature?: Feature }
+
+const NAV: NavItem[] = [
+  { to: '/admin', label: 'Agenda', icon: CalendarDays, end: true, feature: 'agenda' },
+  { to: '/admin/equipe', label: 'Equipe e serviços', icon: Users, feature: 'equipe' },
+  { to: '/admin/produtos', label: 'Produtos', icon: Package, feature: 'produtos' },
+  { to: '/admin/resultados', label: 'Resultados', icon: BarChart3, feature: 'resultados' },
+  { to: '/admin/funcionamento', label: 'Funcionamento', icon: Clock, feature: 'funcionamento' },
+  { to: '/admin/estabelecimento', label: 'Estabelecimento', icon: Building2, feature: 'estabelecimento' },
+  { to: '/admin/assinatura', label: 'Assinatura', icon: CreditCard },
 ]
 
 /** Menu do profissional: a própria agenda, telas só de leitura e o perfil */
-const PRO_NAV = [
+const PRO_NAV: NavItem[] = [
   { to: '/admin', label: 'Minha agenda', icon: CalendarDays, end: true },
   { to: '/admin/funcionamento', label: 'Funcionamento', icon: Clock },
-  { to: '/admin/link', label: 'Link e QR code', icon: QrCode },
   { to: '/admin/estabelecimento', label: 'Estabelecimento', icon: Building2 },
   { to: '/admin/perfil', label: 'Meu perfil', icon: UserRound },
 ]
@@ -38,7 +41,23 @@ export default function AdminLayout() {
   // A página só anima depois que a cortina da abertura começa a subir
   const [ready, setReady] = useState(() => introSeen())
   const [menuOpen, setMenuOpen] = useState(false)
+  const [tourOpen, setTourOpen] = useState(false)
   const location = useLocation()
+  const { can } = useEntitlements()
+  const role = pro ? 'professional' : 'admin'
+  const userId = pro ? pro.id : establishment?.id
+
+  // Primeiro acesso: tutorial depois da abertura da marca, quando o menu já apareceu
+  useEffect(() => {
+    if (!ready || !me || !userId || onboardingSeen(role, userId)) return
+    const t = setTimeout(() => setTourOpen(true), 700)
+    return () => clearTimeout(t)
+  }, [ready, me, userId, role])
+
+  const closeTour = () => {
+    if (userId) markOnboardingSeen(role, userId)
+    setTourOpen(false)
+  }
 
   useEffect(() => setMenuOpen(false), [location.pathname])
   // Menu aberto no celular: trava a rolagem do documento inteiro por trás e fecha com Esc
@@ -60,6 +79,7 @@ export default function AdminLayout() {
   return (
     <>
       {showIntro && <BrandIntro product="manager" onReveal={() => setReady(true)} onDone={finishIntro} />}
+      <Onboarding role={role} open={tourOpen && !showIntro} onClose={closeTour} />
       <div className="bg-kliq flex min-h-svh flex-col lg:flex-row">
         {/* Barra superior no celular */}
         <div className="sticky top-0 z-40 flex h-[68px] items-center justify-between bg-noite px-4 lg:hidden">
@@ -100,11 +120,12 @@ export default function AdminLayout() {
             className="ml-2 hidden h-auto w-[200px] lg:block"
           />
           <ul className={`nav-enter flex flex-col gap-1 ${ready ? 'is-ready' : ''}`}>
-            {nav.map(({ to, label, icon: Icon, end }) => (
+            {nav.map(({ to, label, icon: Icon, end, feature }) => (
               <li key={to}>
                 <NavLink
                   to={to}
                   end={end}
+                  data-tour={to}
                   className={({ isActive }) =>
                     `flex min-h-[44px] items-center gap-3 rounded-xl px-3.5 text-[15px] transition ${
                       isActive ? 'bg-musgo font-semibold text-white [&_svg]:text-lima' : 'font-medium text-salvia-clara hover:bg-musgo/50 hover:text-white'
@@ -112,14 +133,28 @@ export default function AdminLayout() {
                   }
                 >
                   <Icon size={18} aria-hidden="true" />
-                  {label}
+                  <span className="flex-1">{label}</span>
+                  {/* Tela fora do plano da conta (só quando a cobrança estiver ligada) */}
+                  {feature && !can(feature) && <Lock size={14} aria-label="Disponível em outro plano" className="text-salvia" />}
                 </NavLink>
               </li>
             ))}
           </ul>
 
           <div className="mt-auto flex flex-col gap-3">
-            <InstallApp />
+            <div className="flex items-stretch gap-2">
+              <div data-tour="install" className="min-w-0 flex-1 empty:hidden"><InstallApp /></div>
+              <button
+                type="button"
+                data-tour="help"
+                onClick={() => { setMenuOpen(false); setTourOpen(true) }}
+                aria-label="Ver tutorial"
+                title="Ver tutorial"
+                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-borda-escura px-3 text-salvia-clara transition hover:bg-musgo/50 hover:text-white"
+              >
+                <CircleHelp size={18} />
+              </button>
+            </div>
             {establishment && (
               <div className="flex items-center gap-3 rounded-2xl border border-borda-escura p-3.5">
                 <Avatar name={pro ? pro.name : establishment.name} dark />
@@ -127,7 +162,7 @@ export default function AdminLayout() {
                   <span className="truncate text-sm font-semibold">{pro ? pro.name : establishment.name}</span>
                   <span className="truncate text-xs text-salvia-clara">{pro ? `Profissional · ${establishment.name}` : establishment.email}</span>
                 </div>
-                <button type="button" onClick={logout} aria-label="Sair" className="inline-flex h-10 w-10 items-center justify-center rounded-full text-salvia-clara hover:bg-musgo hover:text-white">
+                <button type="button" onClick={logout} aria-label="Sair" title="Sair" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-salvia-clara hover:bg-musgo hover:text-white">
                   <LogOut size={18} />
                 </button>
               </div>
