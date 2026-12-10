@@ -52,6 +52,19 @@ describe('Assinatura', () => {
     expect(await screen.findByRole('heading', { name: 'Plano Standard ativado' }, { timeout: 3000 })).toBeInTheDocument()
   })
 
+  it('paga com Apple Pay ou Google Pay', async () => {
+    mockApi(authHandlers)
+    const { user } = renderApp('/admin/assinatura')
+    await user.click(await screen.findByRole('radio', { name: 'Mensal' }))
+    await user.click(within(screen.getByRole('article', { name: 'Plano Standard' })).getByRole('button', { name: /Escolher Standard/ }))
+
+    expect(screen.getByText(/Cobrança de R\$\s?44,99 todo mês/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Pagar com Apple Pay' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Pagar com Google Pay' }))
+    expect(await screen.findByRole('heading', { name: 'Plano Standard ativado' }, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.getByText(/Assinatura mensal paga com Google Pay/)).toBeInTheDocument()
+  })
+
   it('paga o Pro com Pix à vista', async () => {
     mockApi(authHandlers)
     const { user } = renderApp('/admin/assinatura')
