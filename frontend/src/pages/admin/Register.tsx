@@ -10,13 +10,21 @@ export default function Register() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
   if (establishment) return <Navigate to="/admin" replace />
 
+  // Só avisa depois que a pessoa começou a digitar a confirmação
+  const mismatch = confirm !== '' && confirm !== password
+
   async function submit(e: FormEvent) {
     e.preventDefault()
+    if (password !== confirm) {
+      setError('As senhas não conferem. Digite a mesma senha nos dois campos.')
+      return
+    }
     setBusy(true)
     setError('')
     try {
@@ -47,6 +55,20 @@ export default function Register() {
           Senha
           <PasswordInput autoComplete="new-password" minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} required />
           <span className="text-xs font-normal text-salvia">Pelo menos 8 caracteres.</span>
+        </label>
+        <label className="field-label">
+          Confirmar senha
+          <PasswordInput
+            autoComplete="new-password"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            required
+            aria-invalid={mismatch}
+            aria-describedby="confirm-hint"
+          />
+          <span id="confirm-hint" className={`text-xs font-normal ${mismatch ? 'text-red-300' : 'text-salvia'}`}>
+            {mismatch ? 'As senhas não conferem.' : confirm && confirm === password ? 'As senhas conferem.' : 'Digite a mesma senha de novo.'}
+          </span>
         </label>
         {error && <Alert>{error}</Alert>}
         <button type="submit" disabled={busy} className="btn-primary mt-2 justify-between">

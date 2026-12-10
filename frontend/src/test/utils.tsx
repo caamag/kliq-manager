@@ -38,8 +38,15 @@ export function mockApi(handlers: Handler[]) {
   return { calls, fetchMock }
 }
 
-/** Renderiza o app inteiro numa rota. Com `loggedIn`, já entra autenticado e sem a abertura. */
-export function renderApp(route: string, { loggedIn = true } = {}) {
+/**
+ * Renderiza o app inteiro numa rota. Com `loggedIn`, já entra autenticado e sem a abertura.
+ * O tutorial de primeiro acesso só aparece com `onboarding: true`.
+ */
+export function renderApp(route: string, { loggedIn = true, onboarding = false } = {}) {
+  if (!onboarding) {
+    localStorage.setItem('kliq.onboarding.admin.est-1', '1')
+    for (const id of ['pro-1', 'pro-2']) localStorage.setItem(`kliq.onboarding.professional.${id}`, '1')
+  }
   if (loggedIn) {
     localStorage.setItem('kliq.token', 'token-teste')
     sessionStorage.setItem('kliq.intro', '1')

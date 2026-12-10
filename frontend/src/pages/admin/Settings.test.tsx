@@ -74,10 +74,10 @@ describe('Estabelecimento', () => {
   })
 })
 
-describe('Link e QR code', () => {
+describe('Estabelecimento: link e QR code', () => {
   it('mostra link, copia, gera QR e baixa o cartaz', async () => {
     mockApi(authHandlers)
-    const { user } = renderApp('/admin/link')
+    const { user } = renderApp('/admin/estabelecimento')
     // o user-event instala a própria área de transferência no setup: substituímos depois
     const writeText = vi.fn(async () => {})
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
@@ -93,9 +93,10 @@ describe('Link e QR code', () => {
     await waitFor(() => expect(pdf.downloadQrPoster).toHaveBeenCalledWith('Barbearia Centro', expect.stringContaining('/b/barbearia-centro')))
   })
 
-  it('sem área de transferência, mostra o link para copiar', async () => {
+  it('sem área de transferência, mostra o link para copiar (o endereço antigo leva para Estabelecimento)', async () => {
     mockApi(authHandlers)
     const { user } = renderApp('/admin/link')
+    expect(await screen.findByRole('heading', { name: 'Estabelecimento' })).toBeInTheDocument()
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn(async () => { throw new Error('negado') }) }, configurable: true })
     const promptSpy = vi.spyOn(window, 'prompt').mockReturnValue(null)
     await user.click(await screen.findByRole('button', { name: /Copiar/ }))
