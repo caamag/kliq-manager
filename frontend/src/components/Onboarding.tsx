@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import Joyride, { ACTIONS, EVENTS, STATUS, type CallBackProps, type Step } from 'react-joyride'
 import { ArrowLeft, ArrowRight, BarChart3, CalendarDays, Clock, QrCode, Sparkles, UserRound, Users, X, type LucideIcon } from 'lucide-react'
 import { useMediaQuery, useScrollLock } from './ui'
+import { useI18n } from '../lib/i18n'
 
 /**
  * Tutorial de primeiro acesso.
@@ -74,6 +75,7 @@ const PRO_SLIDES: Slide[] = [
 
 export default function Onboarding({ role, open, onClose }: { role: Role; open: boolean; onClose: () => void }) {
   const desktop = useMediaQuery('(min-width: 1024px)')
+  useI18n()
   if (!open) return null
   return desktop
     ? <Tour steps={role === 'admin' ? ADMIN_TOUR : PRO_TOUR} onClose={onClose} />
@@ -82,6 +84,7 @@ export default function Onboarding({ role, open, onClose }: { role: Role; open: 
 
 function Tour({ steps, onClose }: { steps: Step[]; onClose: () => void }) {
   const [index, setIndex] = useState(0)
+  const { t } = useI18n()
   // Itens que não estão na tela (ex.: botão de instalar quando já é app) saem do tour
   const [available] = useState(() => steps.filter((s) => {
     if (s.target === 'body') return true
@@ -101,7 +104,7 @@ function Tour({ steps, onClose }: { steps: Step[]; onClose: () => void }) {
 
   return (
     <Joyride
-      steps={available.map((s) => ({ disableBeacon: true, placement: 'right', ...s }))}
+      steps={available.map((s) => ({ disableBeacon: true, placement: 'right', ...s, title: t(s.title as string), content: t(s.content as string) }))}
       stepIndex={index}
       run
       continuous
@@ -109,7 +112,7 @@ function Tour({ steps, onClose }: { steps: Step[]; onClose: () => void }) {
       showSkipButton
       disableScrolling
       callback={callback}
-      locale={{ back: 'Voltar', close: 'Fechar', last: 'Concluir', next: 'Próximo', nextLabelWithProgress: 'Próximo ({step} de {steps})', skip: 'Pular tutorial' }}
+      locale={{ back: t('Voltar'), close: t('Fechar'), last: t('Concluir'), next: t('Próximo'), nextLabelWithProgress: t('Próximo ({step} de {steps})'), skip: t('Pular tutorial') }}
       styles={{
         options: { primaryColor: '#195609', textColor: '#031C04', zIndex: 60, arrowColor: '#FFFFFF', overlayColor: 'rgba(3, 28, 4, 0.55)' },
         tooltip: { borderRadius: 20, padding: 20, fontFamily: 'inherit' },
@@ -126,6 +129,7 @@ function Tour({ steps, onClose }: { steps: Step[]; onClose: () => void }) {
 
 function Slides({ slides, onClose }: { slides: Slide[]; onClose: () => void }) {
   const [i, setI] = useState(0)
+  const { t } = useI18n()
   useScrollLock(true)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -140,9 +144,9 @@ function Slides({ slides, onClose }: { slides: Slide[]; onClose: () => void }) {
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="onboarding-title" className="fixed inset-0 z-[60] flex flex-col bg-noite text-white">
       <div className="flex items-center justify-between px-5 pt-[max(1rem,env(safe-area-inset-top))]">
-        <span className="text-sm text-salvia-clara">{i + 1} de {slides.length}</span>
+        <span className="text-sm text-salvia-clara">{t('{n} de {total}', { n: i + 1, total: slides.length })}</span>
         <button type="button" onClick={onClose} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-salvia-clara hover:text-white">
-          Pular <X size={16} />
+          {t('Pular')} <X size={16} />
         </button>
       </div>
 
@@ -155,8 +159,8 @@ function Slides({ slides, onClose }: { slides: Slide[]; onClose: () => void }) {
           <Icon size={56} className="relative text-lima" aria-hidden="true" />
         </div>
         <div className="flex max-w-sm flex-col gap-3">
-          <h2 id="onboarding-title" className="text-[28px] font-bold leading-tight tracking-[-0.02em]">{slide.title}</h2>
-          <p className="text-salvia-clara">{slide.text}</p>
+          <h2 id="onboarding-title" className="text-[28px] font-bold leading-tight tracking-[-0.02em]">{t(slide.title)}</h2>
+          <p className="text-salvia-clara">{t(slide.text)}</p>
         </div>
       </div>
 
@@ -168,7 +172,7 @@ function Slides({ slides, onClose }: { slides: Slide[]; onClose: () => void }) {
         </div>
         <div className="flex items-center gap-3">
           {i > 0 && (
-            <button type="button" onClick={() => setI(i - 1)} aria-label="Voltar" className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-borda-escura text-white">
+            <button type="button" onClick={() => setI(i - 1)} aria-label={t('Voltar')} className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-borda-escura text-white">
               <ArrowLeft size={18} />
             </button>
           )}
@@ -177,7 +181,7 @@ function Slides({ slides, onClose }: { slides: Slide[]; onClose: () => void }) {
             onClick={() => (last ? onClose() : setI(i + 1))}
             className="inline-flex min-h-[48px] flex-1 items-center justify-between gap-3 rounded-full bg-lima py-1.5 pl-5 pr-1.5 font-semibold text-noite"
           >
-            {last ? 'Começar a usar' : 'Próximo'}
+            {last ? t('Começar a usar') : t('Próximo')}
             <span className="inline-flex h-[36px] w-[36px] items-center justify-center rounded-full bg-noite text-lima"><ArrowRight size={16} /></span>
           </button>
         </div>

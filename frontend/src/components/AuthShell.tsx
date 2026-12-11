@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import { CalendarCheck, Check, TrendingUp } from 'lucide-react'
+import { useI18n } from '../lib/i18n'
+import LanguageSwitcher from './LanguageSwitcher'
 
 /**
  * Layout de login/cadastro: cartão dividido ao meio.
@@ -14,6 +16,7 @@ export default function AuthShell({ title, subtitle, children, footer, extra }: 
   /** Abaixo do rodapé (ex.: botão Baixar Kliq no login) */
   extra?: ReactNode
 }) {
+  const { tr, t } = useI18n()
   return (
     <main className="relative flex min-h-svh items-stretch justify-center overflow-hidden bg-noite sm:items-center sm:px-4 sm:py-12">
       {/* Fundo: bolhas e brilho verde como no site */}
@@ -34,9 +37,9 @@ export default function AuthShell({ title, subtitle, children, footer, extra }: 
           <Illustration />
           <div className="relative z-10 hidden max-w-sm flex-col gap-2 lg:flex">
             <p className="font-display text-2xl font-semibold leading-tight tracking-[-0.02em]">
-              Aqui, todas as suas <span className="text-floresta">peças</span> se encaixam.
+              {tr('Aqui, todas as suas {pecas} se encaixam.', { pecas: <span className="text-floresta">{t('peças')}</span> })}
             </p>
-            <p className="text-sm text-ardosia">Agenda, equipe, produtos e resultados do seu estabelecimento num lugar só.</p>
+            <p className="text-sm text-ardosia">{t('Agenda, equipe, produtos e resultados do seu estabelecimento num lugar só.')}</p>
           </div>
         </section>
 
@@ -46,7 +49,8 @@ export default function AuthShell({ title, subtitle, children, footer, extra }: 
           <svg aria-hidden="true" className="absolute right-[calc(100%-1px)] top-0 hidden h-full w-[110px] lg:block" viewBox="0 0 110 640" preserveAspectRatio="none">
             <path d="M80 0C22 92 88 170 64 270C38 380 110 430 82 530C68 580 36 610 44 640H110V0Z" fill="#1D302C" />
           </svg>
-          <div className="enter-right flex flex-col gap-2">
+          <LanguageSwitcher className="enter-right self-end" />
+          <div className="enter-right -mt-3 flex flex-col gap-2">
             <h1 className="text-[32px] font-bold leading-tight tracking-[-0.025em] sm:text-4xl">{title}</h1>
             <p className="text-salvia-clara">{subtitle}</p>
           </div>
@@ -67,6 +71,7 @@ const PIECES = [
 ]
 
 function Illustration() {
+  const { t } = useI18n()
   return (
     <div aria-hidden="true" className="relative z-10 mx-auto flex h-[220px] w-full max-w-[440px] items-center justify-center sm:h-[300px] lg:h-[340px]">
       {/* Bolhas */}
@@ -96,16 +101,16 @@ function Illustration() {
       <div className="float-y absolute left-0 top-[12%] hidden items-center gap-2.5 rounded-2xl border border-borda bg-white px-3.5 py-2.5 shadow-lift sm:flex">
         <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-noite"><CalendarCheck size={16} className="text-lima" /></span>
         <span className="flex flex-col leading-tight">
-          <span className="text-xs font-semibold">Horário reservado</span>
-          <span className="text-[11px] text-ardosia">Corte + barba · 14:00</span>
+          <span className="text-xs font-semibold">{t('Horário reservado')}</span>
+          <span className="text-[11px] text-ardosia">{t('Corte + barba')} · 14:00</span>
         </span>
       </div>
       <div className="float-y-slow absolute bottom-[8%] left-[4%] hidden items-center gap-2 rounded-full border border-borda bg-white py-1.5 pl-1.5 pr-3.5 shadow-lift sm:flex">
         <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-lima"><Check size={14} strokeWidth={3} /></span>
-        <span className="text-xs font-semibold">Clique! Tudo encaixado</span>
+        <span className="text-xs font-semibold">{t('Clique! Tudo encaixado')}</span>
       </div>
       <div className="float-y absolute right-0 top-[52%] hidden flex-col gap-1 rounded-2xl border border-borda bg-white px-3.5 py-2.5 shadow-lift sm:flex" style={{ animationDelay: '-3s' }}>
-        <span className="flex items-center gap-1.5 text-[11px] font-semibold text-floresta"><TrendingUp size={13} /> Resultados</span>
+        <span className="flex items-center gap-1.5 text-[11px] font-semibold text-floresta"><TrendingUp size={13} /> {t('Resultados')}</span>
         <span className="flex h-7 items-end gap-1">
           {[40, 55, 48, 70, 85].map((h, i) => (
             <span key={i} className="w-2 rounded-t-[3px] bg-floresta" style={{ height: `${h}%`, opacity: 0.45 + i * 0.13 }} />

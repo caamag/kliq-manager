@@ -1,6 +1,11 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
-import { afterEach, vi } from 'vitest'
+import { afterAll, afterEach, expect, vi } from 'vitest'
+
+// Os testes rodam em português, qualquer que seja o idioma da máquina
+Object.defineProperty(navigator, 'language', { value: 'pt-BR', configurable: true })
+Object.defineProperty(navigator, 'languages', { value: ['pt-BR'], configurable: true })
+const { missingTranslations, setLang } = await import('../lib/i18n')
 
 // jsdom não implementa <dialog>.showModal/close
 if (!HTMLDialogElement.prototype.showModal) {
@@ -18,8 +23,14 @@ window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListe
 
 afterEach(() => {
   cleanup()
+  setLang('pt')
   localStorage.clear()
   sessionStorage.clear()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+})
+
+// Todo texto que as telas usaram nos testes precisa estar traduzido em lib/translations.ts
+afterAll(() => {
+  expect([...missingTranslations], 'textos sem tradução em lib/translations.ts').toEqual([])
 })

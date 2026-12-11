@@ -8,7 +8,8 @@ import {
   annualSavingsCents, chargeCents, EXTRA_PROFESSIONAL_CENTS, FEATURE_LABELS, INCLUDED_PROFESSIONALS, MAX_INSTALLMENTS, PLANS,
   type BillingPeriod, type PaymentMethod, type Plan,
 } from '../../lib/plans'
-import { brl } from '../../lib/format'
+import { brl, brlAmount } from '../../lib/format'
+import { locale, t, tr, useI18n } from '../../lib/i18n'
 import { Alert } from '../../components/ui'
 
 type Step = 'plan' | 'payment' | 'done'
@@ -22,6 +23,7 @@ export default function Subscription() {
   const [period, setPeriod] = useState<BillingPeriod>('annual')
   const [plan, setPlan] = useState<Plan | null>(null)
   const [method, setMethod] = useState<PaymentMethod>('pix')
+  useI18n()
 
   // Chaves: em navegadores novos o scrollTo devolve uma Promise, que o React trataria como limpeza
   useEffect(() => { window.scrollTo({ top: 0 }) }, [step])
@@ -29,23 +31,23 @@ export default function Subscription() {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col items-center gap-3 text-center">
-        <span className="eyebrow">Assinatura</span>
+        <span className="eyebrow">{t('Assinatura')}</span>
         <h1 className="text-3xl font-bold leading-tight tracking-[-0.025em] sm:text-4xl">
-          {step === 'plan' ? 'Escolha o seu plano' : step === 'payment' ? 'Forma de pagamento' : 'Tudo certo!'}
+          {step === 'plan' ? t('Escolha o seu plano') : step === 'payment' ? t('Forma de pagamento') : t('Tudo certo!')}
         </h1>
         <p className="max-w-xl text-ardosia">
           {step === 'plan'
-            ? 'Comece com o essencial ou leve o Kliq completo. Você pode mudar de plano quando quiser.'
+            ? t('Comece com o essencial ou leve o Kliq completo. Você pode mudar de plano quando quiser.')
             : step === 'payment'
-              ? 'Pague com Apple Pay, Google Pay, Pix à vista ou cartão de crédito.'
-              : 'Sua assinatura está ativa.'}
+              ? t('Pague com Apple Pay, Google Pay, Pix à vista ou cartão de crédito.')
+              : t('Sua assinatura está ativa.')}
         </p>
         <Steps step={step} />
       </div>
 
       <p className="mx-auto flex max-w-2xl items-start gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
         <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-        Demonstração: os pagamentos ainda não estão ligados. Nenhuma cobrança é feita nesta tela.
+        {t('Demonstração: os pagamentos ainda não estão ligados. Nenhuma cobrança é feita nesta tela.')}
       </p>
 
       {step === 'plan' && (
@@ -71,7 +73,7 @@ function Steps({ step }: { step: Step }) {
   ]
   const current = items.findIndex((s) => s.id === step)
   return (
-    <ol className="mt-2 flex max-w-full items-center gap-1.5 text-xs sm:gap-2 sm:text-sm" aria-label="Etapas">
+    <ol className="mt-2 flex max-w-full items-center gap-1.5 text-xs sm:gap-2 sm:text-sm" aria-label={t('Etapas')}>
       {items.map((s, i) => (
         <li key={s.id} className="flex items-center gap-1.5 sm:gap-2" aria-current={i === current ? 'step' : undefined}>
           <span className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${
@@ -79,7 +81,7 @@ function Steps({ step }: { step: Step }) {
           }`}>
             {i < current ? <Check size={14} /> : i + 1}
           </span>
-          <span className={i === current ? 'font-semibold' : 'text-ardosia'}>{s.label}</span>
+          <span className={i === current ? 'font-semibold' : 'text-ardosia'}>{t(s.label)}</span>
           {i < items.length - 1 && <span className="mx-0.5 h-px w-4 bg-borda-forte sm:mx-1 sm:w-10" aria-hidden="true" />}
         </li>
       ))}
@@ -92,7 +94,7 @@ function Steps({ step }: { step: Step }) {
 function PlanPicker({ period, onPeriod, onChoose }: { period: BillingPeriod; onPeriod: (p: BillingPeriod) => void; onChoose: (p: Plan) => void }) {
   return (
     <div className="flex flex-col items-center gap-8">
-      <div role="radiogroup" aria-label="Período de cobrança" className="inline-flex rounded-full border border-borda bg-white p-1 shadow-card">
+      <div role="radiogroup" aria-label={t('Período de cobrança')} className="inline-flex rounded-full border border-borda bg-white p-1 shadow-card">
         {(['monthly', 'annual'] as const).map((p) => (
           <button
             key={p}
@@ -104,8 +106,8 @@ function PlanPicker({ period, onPeriod, onChoose }: { period: BillingPeriod; onP
               period === p ? 'bg-noite text-white' : 'text-ardosia hover:text-noite'
             }`}
           >
-            {p === 'monthly' ? 'Mensal' : 'Anual'}
-            {p === 'annual' && <span className={`rounded-full px-2 py-0.5 text-[11px] ${period === p ? 'bg-lima text-noite' : 'bg-broto text-floresta'}`}>economize até 12%</span>}
+            {p === 'monthly' ? t('Mensal') : t('Anual')}
+            {p === 'annual' && <span className={`rounded-full px-2 py-0.5 text-[11px] ${period === p ? 'bg-lima text-noite' : 'bg-broto text-floresta'}`}>{t('economize até 12%')}</span>}
           </button>
         ))}
       </div>
@@ -116,7 +118,7 @@ function PlanPicker({ period, onPeriod, onChoose }: { period: BillingPeriod; onP
 
       <p className="flex max-w-2xl items-start gap-2 text-sm text-ardosia">
         <Users size={16} className="mt-0.5 shrink-0 text-floresta" aria-hidden="true" />
-        Os dois planos incluem até {INCLUDED_PROFESSIONALS} profissionais. Cada profissional a mais custa {brl(EXTRA_PROFESSIONAL_CENTS)} por mês.
+        {t('Os dois planos incluem até {n} profissionais. Cada profissional a mais custa {price} por mês.', { n: INCLUDED_PROFESSIONALS, price: brl(EXTRA_PROFESSIONAL_CENTS) })}
       </p>
     </div>
   )
@@ -129,7 +131,7 @@ function PlanCard({ plan, period, onChoose }: { plan: Plan; period: BillingPerio
 
   return (
     <article
-      aria-label={`Plano ${plan.name}`}
+      aria-label={t('Plano {name}', { name: plan.name })}
       className={`relative flex flex-col overflow-hidden rounded-[24px] border ${
         dark
           ? 'border-noite bg-noite text-white shadow-[0_40px_80px_-32px_rgba(25,86,9,.7)] md:-my-4 md:py-4'
@@ -137,7 +139,7 @@ function PlanCard({ plan, period, onChoose }: { plan: Plan; period: BillingPerio
       }`}
     >
       {dark && (
-        <span className="absolute left-1/2 top-0 -translate-x-1/2 rounded-b-xl bg-lima px-4 py-1 text-xs font-semibold text-noite">Mais popular</span>
+        <span className="absolute left-1/2 top-0 -translate-x-1/2 rounded-b-xl bg-lima px-4 py-1 text-xs font-semibold text-noite">{t('Mais popular')}</span>
       )}
 
       <div className="flex flex-col items-center gap-4 px-6 pb-6 pt-9 text-center">
@@ -151,16 +153,16 @@ function PlanCard({ plan, period, onChoose }: { plan: Plan; period: BillingPerio
           <Icon size={34} className={`relative ${dark ? 'text-lima' : 'text-floresta'}`} />
           {plan.id === 'pro' && <Sparkles size={16} className="absolute right-8 top-6 text-lima" />}
         </div>
-        <p className={`max-w-[260px] text-sm ${dark ? 'text-salvia-clara' : 'text-ardosia'}`}>{plan.tagline}</p>
+        <p className={`max-w-[260px] text-sm ${dark ? 'text-salvia-clara' : 'text-ardosia'}`}>{t(plan.tagline)}</p>
         <div className="flex flex-col items-center">
-          <span className={`text-xs ${dark ? 'text-salvia-clara' : 'text-ardosia'}`}>{period === 'annual' ? 'Por mês, no plano anual' : 'Por mês'}</span>
+          <span className={`text-xs ${dark ? 'text-salvia-clara' : 'text-ardosia'}`}>{period === 'annual' ? t('Por mês, no plano anual') : t('Por mês')}</span>
           <span className="font-display text-[40px] font-bold leading-tight tracking-[-0.03em]">
-            <span className="mr-1 align-top text-lg font-semibold">R$</span>{brl(monthly).replace(/^R\$\s?/, '')}
+            <span className="mr-1 align-top text-lg font-semibold">R$</span>{brlAmount(monthly)}
           </span>
           <span className={`min-h-[20px] text-xs ${dark ? 'text-lima' : 'text-floresta'}`}>
             {period === 'annual'
-              ? `${brl(chargeCents(plan, 'annual'))} por ano · economize ${brl(annualSavingsCents(plan))}`
-              : `ou ${brl(plan.annualMonthlyCents)}/mês no anual`}
+              ? t('{total} por ano · economize {savings}', { total: brl(chargeCents(plan, 'annual')), savings: brl(annualSavingsCents(plan)) })
+              : t('ou {price}/mês no anual', { price: brl(plan.annualMonthlyCents) })}
           </span>
         </div>
       </div>
@@ -168,16 +170,16 @@ function PlanCard({ plan, period, onChoose }: { plan: Plan; period: BillingPerio
       {/* Faixa com os limites, como uma tabela de detalhes */}
       <dl className={`grid gap-2 px-6 py-4 text-sm ${dark ? 'bg-white/[.06]' : 'bg-broto'}`}>
         <div className="flex justify-between gap-3">
-          <dt className="font-semibold">Profissionais incluídos</dt>
-          <dd>até {INCLUDED_PROFESSIONALS}</dd>
+          <dt className="font-semibold">{t('Profissionais incluídos')}</dt>
+          <dd>{t('até {n}', { n: INCLUDED_PROFESSIONALS })}</dd>
         </div>
         <div className="flex justify-between gap-3">
-          <dt className="font-semibold">Profissional extra</dt>
-          <dd className={dark ? 'text-salvia-clara' : 'text-ardosia'}>+ {brl(EXTRA_PROFESSIONAL_CENTS)}/mês</dd>
+          <dt className="font-semibold">{t('Profissional extra')}</dt>
+          <dd className={dark ? 'text-salvia-clara' : 'text-ardosia'}>+ {t('{price}/mês', { price: brl(EXTRA_PROFESSIONAL_CENTS) })}</dd>
         </div>
         <div className="flex justify-between gap-3">
-          <dt className="font-semibold">Cobrança</dt>
-          <dd className={dark ? 'text-salvia-clara' : 'text-ardosia'}>{period === 'annual' ? `anual, até ${MAX_INSTALLMENTS}x` : 'mensal'}</dd>
+          <dt className="font-semibold">{t('Cobrança')}</dt>
+          <dd className={dark ? 'text-salvia-clara' : 'text-ardosia'}>{period === 'annual' ? t('anual, até {n}x', { n: MAX_INSTALLMENTS }) : t('mensal')}</dd>
         </div>
       </dl>
 
@@ -189,8 +191,8 @@ function PlanCard({ plan, period, onChoose }: { plan: Plan; period: BillingPerio
               {included
                 ? <Check size={16} className={dark ? 'text-lima' : 'text-floresta'} aria-hidden="true" />
                 : <X size={16} aria-hidden="true" />}
-              <span className={included ? 'font-medium' : 'line-through decoration-1'}>{label}</span>
-              <span className="sr-only">{included ? '(incluído)' : '(não incluído)'}</span>
+              <span className={included ? 'font-medium' : 'line-through decoration-1'}>{t(label)}</span>
+              <span className="sr-only">{included ? t('(incluído)') : t('(não incluído)')}</span>
             </li>
           )
         })}
@@ -204,7 +206,7 @@ function PlanCard({ plan, period, onChoose }: { plan: Plan; period: BillingPerio
             dark ? 'bg-lima text-noite hover:bg-[#c3ee45]' : 'bg-noite text-white hover:bg-floresta'
           }`}
         >
-          Escolher {plan.name}
+          {t('Escolher {name}', { name: plan.name })}
           <span className={`inline-flex h-[34px] w-[34px] items-center justify-center rounded-full ${dark ? 'bg-noite text-lima' : 'bg-lima text-noite'}`}>
             <ArrowRight size={16} />
           </span>
@@ -230,29 +232,29 @@ function Payment({ plan, period, method, onMethod, onBack, onDone }: {
     <div className="mx-auto grid w-full max-w-[980px] items-start gap-6 lg:grid-cols-[1.4fr_1fr]">
       <section className="card order-2 flex flex-col gap-6 p-5 sm:p-7 lg:order-1">
         <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 self-start text-sm font-semibold text-floresta hover:text-noite">
-          <ArrowLeft size={16} /> Trocar de plano
+          <ArrowLeft size={16} /> {t('Trocar de plano')}
         </button>
 
         <ExpressCheckout plan={plan} period={period} onPaid={(wallet) => { onMethod(wallet); onDone() }} />
 
         <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.12em] text-salvia" aria-hidden="true">
-          <span className="h-px flex-1 bg-borda" /> ou pague com <span className="h-px flex-1 bg-borda" />
+          <span className="h-px flex-1 bg-borda" /> {t('ou pague com')} <span className="h-px flex-1 bg-borda" />
         </div>
 
-        <div role="radiogroup" aria-label="Forma de pagamento" className="grid gap-3 sm:grid-cols-2">
+        <div role="radiogroup" aria-label={t('Forma de pagamento')} className="grid gap-3 sm:grid-cols-2">
           <MethodOption
             active={method === 'pix'}
             onClick={() => onMethod('pix')}
             icon={QrCode}
-            title="Pix à vista"
-            text={period === 'annual' ? `${brl(total)} de uma vez` : `${brl(total)} por mês`}
+            title={t('Pix à vista')}
+            text={period === 'annual' ? t('{price} de uma vez', { price: brl(total) }) : t('{price} por mês', { price: brl(total) })}
           />
           <MethodOption
             active={method === 'card'}
             onClick={() => onMethod('card')}
             icon={CreditCard}
-            title="Cartão de crédito"
-            text={period === 'annual' ? `Até ${MAX_INSTALLMENTS}x de ${brl(plan.annualMonthlyCents)} sem juros` : 'Cobrança automática todo mês'}
+            title={t('Cartão de crédito')}
+            text={period === 'annual' ? t('Até {n}x de {price} sem juros', { n: MAX_INSTALLMENTS, price: brl(plan.annualMonthlyCents) }) : t('Cobrança automática todo mês')}
           />
         </div>
 
@@ -294,10 +296,10 @@ function ExpressCheckout({ plan, period, onPaid }: { plan: Plan; period: Billing
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-0.5">
-        <h2 className="font-semibold">Pagamento rápido</h2>
+        <h2 className="font-semibold">{t('Pagamento rápido')}</h2>
         <p className="text-sm text-ardosia">
-          Confirme com a digital, o rosto ou a senha do aparelho.{' '}
-          {period === 'annual' ? `Cobrança de ${brl(total)} à vista.` : `Cobrança de ${brl(total)} todo mês.`}
+          {t('Confirme com a digital, o rosto ou a senha do aparelho.')}{' '}
+          {period === 'annual' ? t('Cobrança de {price} à vista.', { price: brl(total) }) : t('Cobrança de {price} todo mês.', { price: brl(total) })}
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -307,11 +309,11 @@ function ExpressCheckout({ plan, period, onPaid }: { plan: Plan; period: Billing
             type="button"
             onClick={() => pay(w.id)}
             disabled={!!busy}
-            aria-label={`Pagar com ${w.label}`}
+            aria-label={t('Pagar com {name}', { name: w.label })}
             className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-black px-5 text-[15px] font-semibold text-white transition hover:bg-noite disabled:opacity-70"
           >
             {busy === w.id ? <Loader2 size={18} className="animate-spin" /> : <WalletMark wallet={w.id} />}
-            <span>{busy === w.id ? 'Confirmando…' : w.label}</span>
+            <span>{busy === w.id ? t('Confirmando…') : w.label}</span>
           </button>
         ))}
       </div>
@@ -399,11 +401,11 @@ function PixForm({ plan, period, onDone }: { plan: Plan; period: BillingPeriod; 
     return (
       <div className="flex flex-col gap-4">
         <p className="text-sm text-ardosia">
-          Ao gerar o Pix, você recebe um QR code e um código copia e cola. A assinatura é ativada assim que o pagamento for confirmado.
-          {period === 'monthly' && ' No plano mensal, um novo Pix é gerado a cada mês.'}
+          {t('Ao gerar o Pix, você recebe um QR code e um código copia e cola. A assinatura é ativada assim que o pagamento for confirmado.')}
+          {period === 'monthly' && ` ${t('No plano mensal, um novo Pix é gerado a cada mês.')}`}
         </p>
         <button type="button" onClick={generate} disabled={busy} className="btn-primary justify-between">
-          {busy ? 'Gerando Pix…' : `Gerar Pix de ${brl(chargeCents(plan, period))}`}
+          {busy ? t('Gerando Pix…') : t('Gerar Pix de {price}', { price: brl(chargeCents(plan, period)) })}
           <span className="btn-dot">{busy ? <Loader2 size={16} className="animate-spin" /> : <QrCode size={16} />}</span>
         </button>
       </div>
@@ -413,20 +415,21 @@ function PixForm({ plan, period, onDone }: { plan: Plan; period: BillingPeriod; 
   return (
     <div className="flex flex-col items-center gap-5 text-center">
       <div className="rounded-2xl border border-borda bg-white p-3">
-        {qr ? <img src={qr} alt="QR code do Pix (demonstração)" className="h-48 w-48" /> : <div className="h-48 w-48" />}
+        {qr ? <img src={qr} alt={t('QR code do Pix (demonstração)')} className="h-48 w-48" /> : <div className="h-48 w-48" />}
       </div>
       <p className="text-sm text-ardosia">
-        Abra o app do seu banco, escolha <strong>Pagar com Pix</strong> e aponte a câmera. O código vale até{' '}
-        {charge.expiresAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.
+        {tr('Abra o app do seu banco, escolha <b>Pagar com Pix</b> e aponte a câmera. O código vale até {time}.', {
+          time: charge.expiresAt.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }),
+        })}
       </p>
       <div className="flex w-full flex-wrap items-center gap-2 rounded-2xl border border-borda bg-broto p-2 pl-4 text-left">
         <span className="min-w-0 flex-1 break-all font-mono text-xs text-floresta">{charge.copyPaste}</span>
         <button type="button" className="btn-secondary" onClick={copy}>
-          {copied ? <Check size={16} className="text-floresta" /> : <Copy size={16} />} {copied ? 'Copiado' : 'Copiar código'}
+          {copied ? <Check size={16} className="text-floresta" /> : <Copy size={16} />} {copied ? t('Copiado') : t('Copiar código')}
         </button>
       </div>
       <button type="button" onClick={onDone} className="btn-primary w-full justify-between">
-        Já paguei
+        {t('Já paguei')}
         <span className="btn-dot"><Check size={16} /></span>
       </button>
     </div>
@@ -450,10 +453,10 @@ function CardForm({ plan, period, onDone }: { plan: Plan; period: BillingPeriod;
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (cardDigits(number).length < 13) return setError('Confira o número do cartão.')
-    if (holder.trim().length < 3) return setError('Informe o nome como está no cartão.')
-    if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(expiry)) return setError('Informe a validade no formato MM/AA.')
-    if (!/^\d{3,4}$/.test(cvc)) return setError('Confira o código de segurança.')
+    if (cardDigits(number).length < 13) return setError(t('Confira o número do cartão.'))
+    if (holder.trim().length < 3) return setError(t('Informe o nome como está no cartão.'))
+    if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(expiry)) return setError(t('Informe a validade no formato MM/AA.'))
+    if (!/^\d{3,4}$/.test(cvc)) return setError(t('Confira o código de segurança.'))
     setError('')
     setBusy(true)
     try {
@@ -467,36 +470,36 @@ function CardForm({ plan, period, onDone }: { plan: Plan; period: BillingPeriod;
   return (
     <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2" autoComplete="off">
       <label className="field-label sm:col-span-2">
-        Número do cartão
+        {t('Número do cartão')}
         <input className="field" inputMode="numeric" value={number} onChange={(e) => setNumber(maskCard(e.target.value))} placeholder="0000 0000 0000 0000" />
       </label>
       <label className="field-label sm:col-span-2">
-        Nome impresso no cartão
-        <input className="field" value={holder} onChange={(e) => setHolder(e.target.value.toUpperCase())} placeholder="COMO ESTÁ NO CARTÃO" />
+        {t('Nome impresso no cartão')}
+        <input className="field" value={holder} onChange={(e) => setHolder(e.target.value.toUpperCase())} placeholder={t('COMO ESTÁ NO CARTÃO')} />
       </label>
       <label className="field-label">
-        Validade
-        <input className="field" inputMode="numeric" value={expiry} onChange={(e) => setExpiry(maskExpiry(e.target.value))} placeholder="MM/AA" />
+        {t('Validade')}
+        <input className="field" inputMode="numeric" value={expiry} onChange={(e) => setExpiry(maskExpiry(e.target.value))} placeholder={t('MM/AA')} />
       </label>
       <label className="field-label">
-        Código de segurança
+        {t('Código de segurança')}
         <input className="field" inputMode="numeric" value={cvc} onChange={(e) => setCvc(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="CVV" />
       </label>
       {period === 'annual' ? (
         <label className="field-label sm:col-span-2">
-          Parcelas
+          {t('Parcelas')}
           <select className="field" value={installments} onChange={(e) => setInstallments(Number(e.target.value))}>
             {Array.from({ length: MAX_INSTALLMENTS }, (_, i) => i + 1).map((n) => (
-              <option key={n} value={n}>{n === 1 ? `À vista: ${brl(total)}` : `${n}x de ${brl(Math.round(total / n))} sem juros`}</option>
+              <option key={n} value={n}>{n === 1 ? t('À vista: {price}', { price: brl(total) }) : t('{n}x de {price} sem juros', { n, price: brl(Math.round(total / n)) })}</option>
             ))}
           </select>
         </label>
       ) : (
-        <p className="text-sm text-ardosia sm:col-span-2">O valor de {brl(total)} é cobrado automaticamente todo mês. Cancele quando quiser.</p>
+        <p className="text-sm text-ardosia sm:col-span-2">{t('O valor de {price} é cobrado automaticamente todo mês. Cancele quando quiser.', { price: brl(total) })}</p>
       )}
       {error && <div className="sm:col-span-2"><Alert>{error}</Alert></div>}
       <button type="submit" disabled={busy} className="btn-primary justify-between sm:col-span-2">
-        {busy ? 'Processando…' : `Assinar ${plan.name}`}
+        {busy ? t('Processando…') : t('Assinar {name}', { name: plan.name })}
         <span className="btn-dot">{busy ? <Loader2 size={16} className="animate-spin" /> : <Lock size={16} />}</span>
       </button>
     </form>
@@ -507,33 +510,33 @@ function Summary({ plan, period, className = '' }: { plan: Plan; period: Billing
   const total = chargeCents(plan, period)
   return (
     <aside className={`flex flex-col gap-5 rounded-[20px] bg-noite p-6 text-white shadow-[0_24px_48px_-24px_rgba(25,86,9,.55)] ${className}`}>
-      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-lima">Resumo</p>
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-lima">{t('Resumo')}</p>
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-xl font-semibold">Plano {plan.name}</span>
-        <span className="text-sm text-salvia-clara">{period === 'annual' ? 'Anual' : 'Mensal'}</span>
+        <span className="text-xl font-semibold">{t('Plano {name}', { name: plan.name })}</span>
+        <span className="text-sm text-salvia-clara">{period === 'annual' ? t('Anual') : t('Mensal')}</span>
       </div>
       <dl className="flex flex-col gap-2 border-y border-borda-escura py-4 text-sm">
         <div className="flex justify-between gap-3">
-          <dt className="text-salvia-clara">Valor mensal</dt>
+          <dt className="text-salvia-clara">{t('Valor mensal')}</dt>
           <dd>{brl(period === 'annual' ? plan.annualMonthlyCents : plan.monthlyCents)}</dd>
         </div>
         {period === 'annual' && (
           <div className="flex justify-between gap-3">
-            <dt className="text-salvia-clara">Economia no ano</dt>
+            <dt className="text-salvia-clara">{t('Economia no ano')}</dt>
             <dd className="text-lima">− {brl(annualSavingsCents(plan))}</dd>
           </div>
         )}
         <div className="flex justify-between gap-3">
-          <dt className="text-salvia-clara">Profissionais incluídos</dt>
-          <dd>até {INCLUDED_PROFESSIONALS}</dd>
+          <dt className="text-salvia-clara">{t('Profissionais incluídos')}</dt>
+          <dd>{t('até {n}', { n: INCLUDED_PROFESSIONALS })}</dd>
         </div>
       </dl>
       <div className="flex items-baseline justify-between gap-3">
-        <span className="font-semibold">{period === 'annual' ? 'Total no ano' : 'Total por mês'}</span>
+        <span className="font-semibold">{period === 'annual' ? t('Total no ano') : t('Total por mês')}</span>
         <span className="font-display text-2xl font-bold">{brl(total)}</span>
       </div>
       <p className="text-xs text-salvia-clara">
-        Profissional extra: + {brl(EXTRA_PROFESSIONAL_CENTS)} por mês cada, acima de {INCLUDED_PROFESSIONALS}.
+        {t('Profissional extra: + {price} por mês cada, acima de {n}.', { price: brl(EXTRA_PROFESSIONAL_CENTS), n: INCLUDED_PROFESSIONALS })}
       </p>
     </aside>
   )
@@ -548,14 +551,14 @@ function Done({ plan, period, method }: { plan: Plan; period: BillingPeriod; met
         <CheckCircle2 size={34} />
       </span>
       <div className="flex flex-col gap-2">
-        <h2 className="text-2xl font-bold">Plano {plan.name} ativado</h2>
+        <h2 className="text-2xl font-bold">{t('Plano {name} ativado', { name: plan.name })}</h2>
         <p className="text-ardosia">
-          {period === 'annual' ? 'Assinatura anual' : 'Assinatura mensal'} paga com {METHOD_LABEL[method]}.
-          Nesta demonstração, nenhuma cobrança foi feita.
+          {t(period === 'annual' ? 'Assinatura anual paga com {method}.' : 'Assinatura mensal paga com {method}.', { method: t(METHOD_LABEL[method]) })}{' '}
+          {t('Nesta demonstração, nenhuma cobrança foi feita.')}
         </p>
       </div>
       <Link to="/admin" className="btn-primary justify-between self-stretch">
-        Ir para a agenda
+        {t('Ir para a agenda')}
         <span className="btn-dot"><ArrowRight size={16} /></span>
       </Link>
     </section>

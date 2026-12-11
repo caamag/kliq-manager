@@ -2,6 +2,7 @@
 import type { jsPDF } from 'jspdf'
 import type { Appointment } from './types'
 import { brl, duration, longDateYear } from './format'
+import { t } from './i18n'
 
 const NOITE = '#031C04'
 const FLORESTA = '#195609'
@@ -65,7 +66,7 @@ export async function downloadReceipt(a: Appointment, origin: string) {
   doc.setTextColor(FLORESTA)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(9)
-  doc.text('COMPROVANTE DE AGENDAMENTO', 14, y)
+  doc.text(t('COMPROVANTE DE AGENDAMENTO'), 14, y)
   y += 8
   doc.setTextColor(NOITE)
   doc.setFontSize(17)
@@ -84,14 +85,14 @@ export async function downloadReceipt(a: Appointment, origin: string) {
   const colW = (w - 32) / 2
   const cols: [string, string][][] = [
     [
-      ['Cliente', a.customerName],
-      ['Serviço', `${a.service.name} (${duration(a.service.durationMin)})`],
-      ['Profissional', a.professional.name],
+      [t('Cliente'), a.customerName],
+      [t('Serviço'), `${a.service.name} (${duration(a.service.durationMin)})`],
+      [t('Profissional'), a.professional.name],
     ],
     [
-      ['Data', longDateYear(a.date)],
-      ['Horário', `${a.start} – ${a.end}`],
-      ['Valor', `${brl(a.priceCents)} · no local`],
+      [t('Data'), longDateYear(a.date)],
+      [t('Horário'), `${a.start} – ${a.end}`],
+      [t('Valor'), `${brl(a.priceCents)} · ${t('no local')}`],
     ],
   ]
   cols.forEach((rows, c) => {
@@ -116,7 +117,7 @@ export async function downloadReceipt(a: Appointment, origin: string) {
   doc.setTextColor(NOITE)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(12)
-  doc.text(`Código do agendamento: ${a.code}`, w / 2, y + 9.5, { align: 'center' })
+  doc.text(`${t('Código do agendamento')}: ${a.code}`, w / 2, y + 9.5, { align: 'center' })
 
   // Como cancelar: link clicável + QR code com o mesmo link
   const url = cancelUrl(origin, a)
@@ -133,11 +134,11 @@ export async function downloadReceipt(a: Appointment, origin: string) {
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(10)
   doc.setTextColor(NOITE)
-  doc.text('Precisa cancelar?', 15, y + 8)
+  doc.text(t('Precisa cancelar?'), 15, y + 8)
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(8)
   doc.setTextColor(ARDOSIA)
-  const howTo: string[] = doc.splitTextToSize('Abra o link (ou leia o QR code) e informe o código acima. Dá para cancelar até o horário marcado.', textW)
+  const howTo: string[] = doc.splitTextToSize(t('Abra o link (ou leia o QR code) e informe o código acima. Dá para cancelar até o horário marcado.'), textW)
   doc.text(howTo, 15, y + 13.5)
   const linkY = y + 14.5 + howTo.length * 3.4
   doc.setFontSize(7.5)
@@ -149,10 +150,10 @@ export async function downloadReceipt(a: Appointment, origin: string) {
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(7.5)
   doc.setTextColor(ARDOSIA)
-  doc.text('Guarde este comprovante e não o compartilhe: com ele é possível cancelar o seu horário.', w / 2, 186, { align: 'center' })
-  doc.text('Agendamento feito pelo kliq manager.', w / 2, 191, { align: 'center' })
+  doc.text(t('Guarde este comprovante e não o compartilhe: com ele é possível cancelar o seu horário.'), w / 2, 186, { align: 'center' })
+  doc.text(t('Agendamento feito pelo kliq manager.'), w / 2, 191, { align: 'center' })
 
-  doc.save(`agendamento-${a.code}.pdf`)
+  doc.save(`${t('agendamento')}-${a.code}.pdf`)
 }
 
 /** Cartaz A4 com QR code para o cliente escanear e agendar */
@@ -170,14 +171,14 @@ export async function downloadQrPoster(name: string, url: string) {
   doc.setTextColor(FLORESTA)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(11)
-  doc.text('AGENDAMENTO ONLINE', w / 2, 60, { align: 'center' })
+  doc.text(t('AGENDAMENTO ONLINE'), w / 2, 60, { align: 'center' })
   doc.setTextColor(NOITE)
   doc.setFontSize(30)
   doc.text(name, w / 2, 75, { align: 'center', maxWidth: w - 30 })
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(14)
   doc.setTextColor(ARDOSIA)
-  doc.text('Aponte a câmera do celular e reserve o seu horário.', w / 2, 88, { align: 'center' })
+  doc.text(t('Aponte a câmera do celular e reserve o seu horário.'), w / 2, 88, { align: 'center' })
 
   const size = 110
   const qx = (w - size) / 2
@@ -195,7 +196,7 @@ export async function downloadQrPoster(name: string, url: string) {
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(ARDOSIA)
-  doc.text('Agendamentos por kliq manager', w / 2, h - 14, { align: 'center' })
+  doc.text(t('Agendamentos por kliq manager'), w / 2, h - 14, { align: 'center' })
 
-  doc.save(`qrcode-agendamento.pdf`)
+  doc.save(`${t('qrcode-agendamento')}.pdf`)
 }

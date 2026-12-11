@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { BarChart3, Building2, CalendarDays, CircleHelp, Clock, CreditCard, Lock, LogOut, Menu, Package, UserRound, Users, X, type LucideIcon } from 'lucide-react'
 import { useAuth } from '../lib/auth'
+import { useI18n } from '../lib/i18n'
 import { useEntitlements, type Feature } from '../lib/plans'
 import BrandIntro from './brand/BrandIntro'
 import InstallApp from './InstallApp'
+import LanguageSwitcher from './LanguageSwitcher'
 import Onboarding, { markOnboardingSeen, onboardingSeen } from './Onboarding'
 import { Avatar, Spinner, useScrollLock } from './ui'
 
@@ -35,6 +37,7 @@ const introSeen = () => {
 
 export default function AdminLayout() {
   const { establishment, me, loading, logout } = useAuth()
+  const { t } = useI18n()
   const pro = me?.role === 'professional' ? me.professional : null
   const nav = pro ? PRO_NAV : NAV
   const [showIntro, setShowIntro] = useState(() => !introSeen())
@@ -89,7 +92,7 @@ export default function AdminLayout() {
             onClick={() => setMenuOpen(true)}
             aria-expanded={menuOpen}
             aria-controls="admin-nav"
-            aria-label="Abrir menu"
+            aria-label={t('Abrir menu')}
             className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-borda-escura text-white"
           >
             <Menu size={20} />
@@ -98,7 +101,7 @@ export default function AdminLayout() {
 
         <nav
           id="admin-nav"
-          aria-label="Menu principal"
+          aria-label={t('Menu principal')}
           className={`${menuOpen ? 'flex' : 'hidden'} flex-col gap-8 bg-noite px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-white max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:h-[100dvh] max-lg:overflow-y-auto max-lg:overscroll-contain lg:sticky lg:top-0 lg:flex lg:h-svh lg:w-[272px] lg:shrink-0 lg:pt-7`}
         >
           {/* Celular: o menu é uma tela cheia, com o próprio topo e o botão de fechar sempre visíveis */}
@@ -107,7 +110,7 @@ export default function AdminLayout() {
             <button
               type="button"
               onClick={() => setMenuOpen(false)}
-              aria-label="Fechar menu"
+              aria-label={t('Fechar menu')}
               autoFocus
               className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-borda-escura text-white"
             >
@@ -133,9 +136,9 @@ export default function AdminLayout() {
                   }
                 >
                   <Icon size={18} aria-hidden="true" />
-                  <span className="flex-1">{label}</span>
+                  <span className="flex-1">{t(label)}</span>
                   {/* Tela fora do plano da conta (só quando a cobrança estiver ligada) */}
-                  {feature && !can(feature) && <Lock size={14} aria-label="Disponível em outro plano" className="text-salvia" />}
+                  {feature && !can(feature) && <Lock size={14} aria-label={t('Disponível em outro plano')} className="text-salvia" />}
                 </NavLink>
               </li>
             ))}
@@ -148,21 +151,22 @@ export default function AdminLayout() {
                 type="button"
                 data-tour="help"
                 onClick={() => { setMenuOpen(false); setTourOpen(true) }}
-                aria-label="Ver tutorial"
-                title="Ver tutorial"
+                aria-label={t('Ver tutorial')}
+                title={t('Ver tutorial')}
                 className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-borda-escura px-3 text-salvia-clara transition hover:bg-musgo/50 hover:text-white"
               >
                 <CircleHelp size={18} />
               </button>
             </div>
+            <LanguageSwitcher className="self-start" />
             {establishment && (
               <div className="flex items-center gap-3 rounded-2xl border border-borda-escura p-3.5">
                 <Avatar name={pro ? pro.name : establishment.name} dark />
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-sm font-semibold">{pro ? pro.name : establishment.name}</span>
-                  <span className="truncate text-xs text-salvia-clara">{pro ? `Profissional · ${establishment.name}` : establishment.email}</span>
+                  <span className="truncate text-xs text-salvia-clara">{pro ? `${t('Profissional')} · ${establishment.name}` : establishment.email}</span>
                 </div>
-                <button type="button" onClick={logout} aria-label="Sair" title="Sair" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-salvia-clara hover:bg-musgo hover:text-white">
+                <button type="button" onClick={logout} aria-label={t('Sair')} title={t('Sair')} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-salvia-clara hover:bg-musgo hover:text-white">
                   <LogOut size={18} />
                 </button>
               </div>
