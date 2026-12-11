@@ -90,6 +90,14 @@ O site inteiro (admin, página de agendamento, cancelamento e PDFs) funciona em 
 - As mensagens de erro da API continuam em português no servidor e são traduzidas no navegador (as conhecidas estão no fim de `translations.ts`).
 - Moeda continua em reais (R$) e o fuso em `America/Sao_Paulo`; só a escrita de datas e números muda.
 
+## Deploy: migrações do banco
+
+Na Vercel, o build da API roda `npm run vercel-build` (`prisma migrate deploy && nest build`): as migrações pendentes são aplicadas no banco de produção **antes** do código novo entrar no ar. Se a migração falhar, o build falha e a versão anterior continua publicada.
+
+- A variável `DATABASE_URL` da API na Vercel precisa estar disponível no build (padrão da Vercel) e ser a URL **direta** do Neon (sem `-pooler` no host).
+- Em *Project Settings → Build and Deployment*, o **Build Command** não pode estar sobrescrito (a Vercel só usa o `vercel-build` quando o campo está no padrão).
+- Para aplicar à mão: `cd backend` e `npm run migrate:neon` (usa `backend/.env.neon`).
+
 ## Assinatura e pagamentos (Stripe)
 
 O estabelecimento assina o Kliq em **Assinatura** (`/admin/assinatura`): Standard ou Pro, mensal ou anual, com **Pix, cartão de crédito, Apple Pay ou Google Pay**. O valor é calculado no backend (`backend/src/billing/plans.ts`); o navegador só escolhe plano, período e forma de pagamento. O número do cartão é digitado nos campos da Stripe e nunca passa pelo Kliq.
