@@ -5,6 +5,8 @@ import { api } from '../../lib/api'
 import type { CustomerAppointment } from '../../lib/types'
 import { brl, longDate, onlyDigits } from '../../lib/format'
 import { Alert, Avatar, useConfirm } from '../../components/ui'
+import LanguageSwitcher from '../../components/LanguageSwitcher'
+import { useI18n } from '../../lib/i18n'
 
 /**
  * Página do link de cancelamento que vai no comprovante em PDF.
@@ -18,17 +20,18 @@ export default function CancelBooking() {
   const [busy, setBusy] = useState(false)
   const [justCancelled, setJustCancelled] = useState(false)
   const [confirmDialog, ask] = useConfirm()
+  const { t, tr } = useI18n()
   const base = `/public/${encodeURIComponent(slug)}/appointments/${encodeURIComponent(id)}`
 
   async function lookup(e: FormEvent) {
     e.preventDefault()
-    if (!code.trim()) return setError('Digite o código do agendamento.')
+    if (!code.trim()) return setError(t('Digite o código do agendamento.'))
     setBusy(true)
     setError('')
     try {
       setAppt(await api<CustomerAppointment>(`${base}/lookup`, { method: 'POST', json: { code } }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Não foi possível consultar o agendamento.')
+      setError(err instanceof Error ? err.message : t('Não foi possível consultar o agendamento.'))
     } finally {
       setBusy(false)
     }
@@ -37,9 +40,11 @@ export default function CancelBooking() {
   async function cancel() {
     if (!appt) return
     const ok = await ask({
-      title: 'Cancelar agendamento?',
-      message: <>O horário de <strong className="text-noite">{longDate(appt.date)}, às {appt.start}</strong> será liberado. Isso não pode ser desfeito.</>,
-      confirmLabel: 'Cancelar agendamento',
+      title: t('Cancelar agendamento?'),
+      message: tr('O horário de {when} será liberado. Isso não pode ser desfeito.', {
+        when: <strong className="text-noite">{t('{date}, às {time}', { date: longDate(appt.date), time: appt.start })}</strong>,
+      }),
+      confirmLabel: t('Cancelar agendamento'),
       tone: 'danger',
     })
     if (!ok) return
@@ -49,7 +54,7 @@ export default function CancelBooking() {
       setAppt(await api<CustomerAppointment>(`${base}/cancel`, { method: 'POST', json: { code } }))
       setJustCancelled(true)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Não foi possível cancelar o agendamento.')
+      setError(err instanceof Error ? err.message : t('Não foi possível cancelar o agendamento.'))
     } finally {
       setBusy(false)
     }
@@ -58,7 +63,7 @@ export default function CancelBooking() {
   const est = appt?.establishment
   const phone = est?.phone && (
     <a href={`tel:+55${onlyDigits(est.phone)}`} className="btn-secondary w-full">
-      <Phone size={16} className="text-floresta" /> Falar com o estabelecimento
+      <Phone size={16} className="text-floresta" /> {t('Falar com o estabelecimento')}
     </a>
   )
 
@@ -81,11 +86,11 @@ export default function CancelBooking() {
         {!appt ? (
           <form onSubmit={lookup} className="flex flex-col gap-5" noValidate>
             <div className="flex flex-col gap-2">
-              <h1 className="text-2xl font-bold tracking-[-0.02em]">Cancelar agendamento</h1>
-              <p className="text-ardosia">Digite o código do agendamento que está no seu comprovante em PDF, por exemplo KQ-7H2PX.</p>
+              <h1 className="text-2xl font-bold tracking-[-0.02em]">{t('Cancelar agendamento')}</h1>
+              <p className="text-ardosia">{t('Digite o código do agendamento que está no seu comprovante em PDF, por exemplo KQ-7H2PX.')}</p>
             </div>
             <label className="field-label">
-              Código do agendamento
+              {t('Código do agendamento')}
               <span className="relative">
                 <KeyRound size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-salvia" aria-hidden="true" />
                 <input
@@ -103,7 +108,7 @@ export default function CancelBooking() {
             </label>
             {error && <Alert>{error}</Alert>}
             <button type="submit" disabled={busy} className="btn-primary w-full justify-between">
-              {busy ? 'Conferindo…' : 'Continuar'}
+              {busy ? t('Conferindo…') : t('Continuar')}
               <span className="btn-dot">{busy ? <Loader2 size={16} className="animate-spin" /> : <ArrowRight size={16} />}</span>
             </button>
           </form>
@@ -114,21 +119,21 @@ export default function CancelBooking() {
                 <span className="flex h-14 w-14 items-center justify-center rounded-full bg-lima">
                   <Check size={28} strokeWidth={3} />
                 </span>
-                <h1 className="text-2xl font-bold tracking-[-0.02em]">Agendamento cancelado</h1>
-                <p className="text-ardosia">Pronto, {appt.customerFirstName}. O horário foi liberado e o estabelecimento já vê o cancelamento.</p>
+                <h1 className="text-2xl font-bold tracking-[-0.02em]">{t('Agendamento cancelado')}</h1>
+                <p className="text-ardosia">{t('Pronto, {name}. O horário foi liberado e o estabelecimento já vê o cancelamento.', { name: appt.customerFirstName })}</p>
               </div>
             ) : (
-              <h1 className="text-2xl font-bold tracking-[-0.02em]">Seu agendamento</h1>
+              <h1 className="text-2xl font-bold tracking-[-0.02em]">{t('Seu agendamento')}</h1>
             )}
 
             <dl className={`grid grid-cols-2 gap-4 rounded-2xl p-5 ${appt.status === 'CANCELLED' ? 'bg-ardosia/[.06]' : 'bg-broto'}`}>
               {[
-                ['Serviço', appt.service.name],
-                ['Profissional', appt.professional.name],
-                ['Data', longDate(appt.date)],
-                ['Horário', `${appt.start} – ${appt.end}`],
-                ['Valor', brl(appt.priceCents)],
-                ['Situação', appt.status === 'CANCELLED' ? 'Cancelado' : 'Confirmado'],
+                [t('Serviço'), appt.service.name],
+                [t('Profissional'), appt.professional.name],
+                [t('Data'), longDate(appt.date)],
+                [t('Horário'), `${appt.start} – ${appt.end}`],
+                [t('Valor'), brl(appt.priceCents)],
+                [t('Situação'), appt.status === 'CANCELLED' ? t('Cancelado') : t('Confirmado')],
               ].map(([k, v]) => (
                 <div key={k} className="min-w-0">
                   <dt className="text-xs font-semibold uppercase tracking-[0.14em] text-ardosia">{k}</dt>
@@ -141,27 +146,28 @@ export default function CancelBooking() {
 
             {appt.status === 'CANCELLED' ? (
               <>
-                {!justCancelled && <Alert tone="success">Este agendamento já foi cancelado.</Alert>}
+                {!justCancelled && <Alert tone="success">{t('Este agendamento já foi cancelado.')}</Alert>}
                 <Link to={`/b/${est!.slug}`} className="btn-primary w-full justify-between">
-                  Fazer um novo agendamento
+                  {t('Fazer um novo agendamento')}
                   <span className="btn-dot"><ArrowRight size={16} /></span>
                 </Link>
               </>
             ) : appt.canCancel ? (
               <button type="button" onClick={cancel} disabled={busy} className="btn-danger w-full">
                 {busy && <Loader2 size={16} className="animate-spin" />}
-                Cancelar agendamento
+                {t('Cancelar agendamento')}
               </button>
             ) : (
               <>
-                <Alert>Este horário já passou e não pode mais ser cancelado por aqui.</Alert>
+                <Alert>{t('Este horário já passou e não pode mais ser cancelado por aqui.')}</Alert>
                 {phone}
               </>
             )}
           </div>
         )}
       </section>
-      <p className="mt-6 text-xs text-ardosia">Agendamento feito pelo kliq manager</p>
+      <p className="mt-6 text-xs text-ardosia">{t('Agendamento feito pelo kliq manager')}</p>
+      <LanguageSwitcher tone="light" className="mt-3" />
     </main>
   )
 }

@@ -81,6 +81,15 @@ O `backend/Dockerfile` também é o que as plataformas de deploy (Railway, Rende
 - Datas e horários são tratados no fuso `America/Sao_Paulo`; o cliente pode agendar até 60 dias à frente.
 - Cancelar no admin libera o horário na hora.
 
+## Idiomas (PT · EN · ES)
+
+O site inteiro (admin, página de agendamento, cancelamento e PDFs) funciona em português, inglês e espanhol. O seletor **PT · EN · ES** fica no menu lateral do admin, no login/cadastro e no topo da página de agendamento; a escolha fica salva no aparelho. Sem escolha salva, vale o idioma do navegador (português se não for inglês nem espanhol).
+
+- O texto em português é a própria chave: `t('Salvar perfil')` (ou `tr(...)` quando há negrito/elementos no meio). Ver `frontend/src/lib/i18n.tsx`.
+- **Texto novo na tela?** Escreva em português com `t('...')` e adicione a linha `'texto': ['inglês', 'espanhol']` em `frontend/src/lib/translations.ts`. Os testes falham se faltar tradução.
+- As mensagens de erro da API continuam em português no servidor e são traduzidas no navegador (as conhecidas estão no fim de `translations.ts`).
+- Moeda continua em reais (R$) e o fuso em `America/Sao_Paulo`; só a escrita de datas e números muda.
+
 ## Testes e CI
 
 Os dois apps exigem **no mínimo 80% de cobertura** (linhas, branches, funções e statements); abaixo disso o comando falha.

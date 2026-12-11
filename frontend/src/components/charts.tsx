@@ -6,6 +6,7 @@
 import { Check, ChevronDown } from 'lucide-react'
 import { useMediaQuery } from './ui'
 import { useState, type ReactNode } from 'react'
+import { t } from '../lib/i18n'
 
 export const SERIES = { services: '#2E7D1A', products: '#87C53A' }
 
@@ -32,7 +33,7 @@ export function SeriesToggle({ items, value, onChange }: {
   onChange: (next: string[]) => void
 }) {
   return (
-    <div role="group" aria-label="Filtrar séries do gráfico" className="flex flex-wrap items-center gap-2">
+    <div role="group" aria-label={t('Filtrar séries do gráfico')} className="flex flex-wrap items-center gap-2">
       {items.map((i) => {
         const on = value.includes(i.key)
         const last = on && value.length === 1
@@ -41,7 +42,7 @@ export function SeriesToggle({ items, value, onChange }: {
             key={i.key}
             type="button"
             aria-pressed={on}
-            title={last ? 'Pelo menos uma série fica visível' : on ? `Esconder ${i.label.toLowerCase()}` : `Mostrar ${i.label.toLowerCase()}`}
+            title={last ? t('Pelo menos uma série fica visível') : t(on ? 'Esconder {name}' : 'Mostrar {name}', { name: i.label.toLowerCase() })}
             onClick={() => !last && onChange(on ? value.filter((k) => k !== i.key) : items.filter((x) => x.key === i.key || value.includes(x.key)).map((x) => x.key))}
             className={`group inline-flex min-h-[36px] cursor-pointer items-center gap-2 rounded-full border-[1.5px] py-1 pl-1.5 pr-3.5 text-sm font-semibold transition active:scale-[.97] ${
               on ? 'border-noite/15 bg-white text-noite shadow-card hover:border-noite/35' : 'border-dashed border-borda-forte bg-transparent text-salvia hover:border-ardosia hover:text-ardosia'
@@ -178,12 +179,12 @@ function StackedRows({ data, max }: { data: StackPoint[]; max: number }) {
 }
 
 /** Ranking em barras horizontais (uma série): rótulo, barra e valor */
-export function HBarList({ items, color = SERIES.services, empty = 'Sem dados no período.' }: {
+export function HBarList({ items, color = SERIES.services, empty }: {
   items: { label: ReactNode; value: number; display: string; sub?: string }[]
   color?: string
   empty?: string
 }) {
-  if (!items.length) return <p className="py-6 text-center text-sm text-ardosia">{empty}</p>
+  if (!items.length) return <p className="py-6 text-center text-sm text-ardosia">{empty ?? t('Sem dados no período.')}</p>
   const max = Math.max(1, ...items.map((i) => i.value))
   return (
     <ul className="flex flex-col gap-3.5">
@@ -219,7 +220,7 @@ export function Heatmap({ rows, cols, cell }: {
       <table className="w-full min-w-[520px] border-separate border-spacing-1.5 text-sm">
         <thead>
           <tr>
-            <th className="text-left text-xs font-medium text-ardosia">Serviço ↓ · Profissional →</th>
+            <th className="text-left text-xs font-medium text-ardosia">{t('Serviço ↓ · Profissional →')}</th>
             {cols.map((c) => (
               <th key={c.id} className="px-1 text-xs font-semibold">{c.name.split(' ')[0]}</th>
             ))}
@@ -236,7 +237,7 @@ export function Heatmap({ rows, cols, cell }: {
                 return (
                   <td
                     key={c.id}
-                    title={v ? `${r.name} · ${c.name}: ${v.display} (${v.sub})` : `${c.name} não fez ${r.name}`}
+                    title={v ? `${r.name} · ${c.name}: ${v.display} (${v.sub})` : t('{name} não fez {service}', { name: c.name, service: r.name })}
                     className="h-14 min-w-[88px] rounded-xl px-2 text-center align-middle"
                     style={{ background: v ? RAMP[step] : 'transparent', border: v ? 'none' : '1.5px dashed #E3EAE0' }}
                   >
@@ -256,9 +257,9 @@ export function Heatmap({ rows, cols, cell }: {
         </tbody>
       </table>
       <div className="mt-3 flex items-center gap-2 text-xs text-ardosia">
-        menos
+        {t('menos')}
         {RAMP.map((c) => <span key={c} className="h-3 w-6 rounded-[3px]" style={{ background: c }} />)}
-        mais atendimentos
+        {t('mais atendimentos')}
       </div>
     </div>
   )

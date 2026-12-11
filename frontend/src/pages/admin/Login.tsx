@@ -2,12 +2,14 @@ import { useState, type FormEvent } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { ArrowRight, Loader2 } from 'lucide-react'
 import { useAuth } from '../../lib/auth'
+import { useI18n } from '../../lib/i18n'
 import AuthShell from '../../components/AuthShell'
 import InstallApp from '../../components/InstallApp'
 import { Alert, PasswordInput } from '../../components/ui'
 
 export default function Login() {
   const { establishment, login } = useAuth()
+  const { t } = useI18n()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -22,7 +24,7 @@ export default function Login() {
     try {
       await login(email, password)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Não foi possível entrar.')
+      setError(err instanceof Error ? err.message : t('Não foi possível entrar.'))
     } finally {
       setBusy(false)
     }
@@ -30,23 +32,23 @@ export default function Login() {
 
   return (
     <AuthShell
-      title="Entrar"
-      subtitle="Acesse a agenda do seu estabelecimento."
-      footer={<>Ainda não tem conta? <Link to="/admin/cadastro" className="font-semibold">Criar conta grátis</Link></>}
+      title={t('Entrar')}
+      subtitle={t('Acesse a agenda do seu estabelecimento.')}
+      footer={<>{t('Ainda não tem conta?')} <Link to="/admin/cadastro" className="font-semibold">{t('Criar conta grátis')}</Link></>}
       extra={<InstallApp surface="musgo" />}
     >
       <form onSubmit={submit} className="flex flex-col gap-4">
         <label className="field-label">
-          E-mail
+          {t('E-mail')}
           <input className="field" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         </label>
         <label className="field-label">
-          Senha
+          {t('Senha')}
           <PasswordInput autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </label>
         {error && <Alert>{error}</Alert>}
         <button type="submit" disabled={busy} className="btn-primary mt-2 justify-between">
-          {busy ? 'Entrando…' : 'Entrar'}
+          {busy ? t('Entrando…') : t('Entrar')}
           <span className="btn-dot">{busy ? <Loader2 size={16} className="animate-spin" /> : <ArrowRight size={16} />}</span>
         </button>
       </form>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useI18n } from '../../lib/i18n'
 import './brand-intro.css'
 
 /**
@@ -36,7 +37,9 @@ type Props = {
   onDone: () => void
 }
 
-export default function BrandIntro({ product, tagline = 'Aqui, todas as suas pe√ßas se encaixam.', onReveal, onDone }: Props) {
+export default function BrandIntro({ product, tagline: taglineProp, onReveal, onDone }: Props) {
+  const { t } = useI18n()
+  const tagline = taglineProp ?? t('Aqui, todas as suas pe√ßas se encaixam.')
   const [out, setOut] = useState(false)
 
   useEffect(() => {
@@ -57,7 +60,7 @@ export default function BrandIntro({ product, tagline = 'Aqui, todas as suas pe√
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className={`bi ${out ? 'bi-out' : ''}`} role="status" aria-label={`Carregando kliq${product ? ` ${product}` : ''}`}>
+    <div className={`bi ${out ? 'bi-out' : ''}`} role="status" aria-label={t('Carregando {name}', { name: `kliq${product ? ` ${product}` : ''}` })}>
       <div className="bi-layer bi-lima" />
       <div className="bi-layer bi-dark">
         <div className="bi-grid" />
@@ -105,7 +108,7 @@ export default function BrandIntro({ product, tagline = 'Aqui, todas as suas pe√
               </svg>
             </g>
           </svg>
-          <span className="bi-click">clique!</span>
+          <span className="bi-click">{t('clique!')}</span>
           {product && <span className="bi-product">{product}</span>}
         </div>
         {tagline && <p className="bi-tag">{tagline}</p>}

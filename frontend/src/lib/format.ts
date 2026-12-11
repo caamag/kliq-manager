@@ -1,10 +1,47 @@
-export const WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
-export const WEEKDAYS_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
-const MONTHS_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
-const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+import { getLang, locale, type Lang } from './i18n'
 
+const NAMES: Record<Lang, { weekdays: string[]; weekdaysShort: string[]; months: string[]; monthsShort: string[] }> = {
+  pt: {
+    weekdays: ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'],
+    weekdaysShort: ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'],
+    months: ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'],
+    monthsShort: ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'],
+  },
+  en: {
+    weekdays: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+    weekdaysShort: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+    months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+    monthsShort: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  },
+  es: {
+    weekdays: ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'],
+    weekdaysShort: ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'],
+    months: ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
+    monthsShort: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'],
+  },
+}
+const names = () => NAMES[getLang()]
+
+/** Nome do dia da semana (0 = domingo) no idioma atual */
+export const weekdayName = (wd: number) => names().weekdays[wd]
+/** Abreviação do dia da semana (0 = domingo), ex.: "Seg" */
+export const weekdayShort = (wd: number) => names().weekdaysShort[wd]
+/** As sete abreviações, de domingo a sábado */
+export const weekdaysShort = () => names().weekdaysShort
+/** Mês "YYYY-MM" (ou data) por extenso / abreviado: "dezembro", "dez" */
+export const monthLong = (ym: string) => names().months[Number(ym.slice(5, 7)) - 1]
+export const monthShort = (ym: string) => names().monthsShort[Number(ym.slice(5, 7)) - 1]
+
+/** Valores em reais ("R$" em todos os idiomas); a separação de milhar/decimal segue o idioma */
 export const brl = (cents: number) =>
-  (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: cents % 100 ? 2 : 0 })
+  (cents / 100).toLocaleString(locale(), { style: 'currency', currency: 'BRL', currencyDisplay: 'narrowSymbol', minimumFractionDigits: cents % 100 ? 2 : 0 })
+
+/** Só o número do valor em reais, sem o "R$" (ex.: 44,99 / 44.99) */
+export const brlAmount = (cents: number) =>
+  (cents / 100).toLocaleString(locale(), { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })
+
+/** Número com o separador decimal do idioma */
+export const num = (v: number, maxDecimals = 1) => v.toLocaleString(locale(), { maximumFractionDigits: maxDecimals })
 
 export function duration(min: number) {
   const h = Math.floor(min / 60)
@@ -26,11 +63,17 @@ export const addDays = (date: string, n: number) => {
 }
 export const dayParts = (date: string) => {
   const d = parse(date)
-  return { dow: WEEKDAYS_SHORT[d.getUTCDay()], num: String(d.getUTCDate()).padStart(2, '0'), month: MONTHS_SHORT[d.getUTCMonth()] }
+  const n = names()
+  return { dow: n.weekdaysShort[d.getUTCDay()], num: String(d.getUTCDate()).padStart(2, '0'), month: n.monthsShort[d.getUTCMonth()] }
 }
+/** "Terça, 08 de dezembro" / "Tuesday, December 08" / "Martes, 08 de diciembre" */
 export const longDate = (date: string) => {
   const d = parse(date)
-  return `${WEEKDAYS[d.getUTCDay()]}, ${String(d.getUTCDate()).padStart(2, '0')} de ${MONTHS[d.getUTCMonth()]}`
+  const n = names()
+  const day = String(d.getUTCDate()).padStart(2, '0')
+  const wd = n.weekdays[d.getUTCDay()]
+  const month = n.months[d.getUTCMonth()]
+  return getLang() === 'en' ? `${wd}, ${month} ${day}` : `${wd}, ${day} de ${month}`
 }
 
 /** Primeiro e último dia do mês de `date`, deslocado `offset` meses */
@@ -41,13 +84,17 @@ export function monthRange(date: string, offset = 0): [string, string] {
   return [first.toISOString().slice(0, 10), last.toISOString().slice(0, 10)]
 }
 
-/** "Dezembro de 2026" */
+/** "Dezembro de 2026" / "December 2026" / "Diciembre de 2026" */
 export const monthName = (date: string) => {
-  const s = new Date(`${date}T00:00:00Z`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+  const m = monthLong(date)
+  const s = getLang() === 'en' ? `${m} ${date.slice(0, 4)}` : `${m} de ${date.slice(0, 4)}`
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
-export const longDateYear = (date: string) => `${longDate(date)} de ${parse(date).getUTCFullYear()}`
+export const longDateYear = (date: string) => {
+  const y = parse(date).getUTCFullYear()
+  return getLang() === 'en' ? `${longDate(date)}, ${y}` : `${longDate(date)} de ${y}`
+}
 
 /** Hoje no fuso de São Paulo */
 export function todayLocal() {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react'
 import { AlertTriangle, Eye, EyeOff, Loader2, X } from 'lucide-react'
 import { initials } from '../lib/format'
+import { useI18n } from '../lib/i18n'
 
 /** true quando a media query casa (ex.: '(min-width: 768px)'); acompanha o redimensionamento */
 export function useMediaQuery(query: string) {
@@ -68,10 +69,11 @@ export function Alert({ children, tone = 'error' }: { children: ReactNode; tone?
   )
 }
 
-export function Spinner({ label = 'Carregando…' }: { label?: string }) {
+export function Spinner({ label }: { label?: string }) {
+  const { t } = useI18n()
   return (
     <p className="flex items-center gap-2 text-sm text-ardosia">
-      <Loader2 size={16} className="animate-spin text-floresta" /> {label}
+      <Loader2 size={16} className="animate-spin text-floresta" /> {label ?? t('Carregando…')}
     </p>
   )
 }
@@ -91,6 +93,7 @@ export function Modal({ open, title, onClose, children, footer, size = 'md' }: {
   size?: 'sm' | 'md'
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const { t } = useI18n()
   useEffect(() => {
     const d = ref.current
     if (!d) return
@@ -111,7 +114,7 @@ export function Modal({ open, title, onClose, children, footer, size = 'md' }: {
         <div className="flex h-full flex-col sm:max-h-[calc(85vh-2px)]">
           <div className="flex items-center justify-between gap-4 border-b border-borda px-5 pb-3.5 pt-[max(0.875rem,env(safe-area-inset-top))] sm:px-6 sm:py-4">
             <h2 className="text-xl font-semibold">{title}</h2>
-            <button type="button" onClick={onClose} className="btn-icon h-10 w-10 shrink-0" aria-label="Fechar">
+            <button type="button" onClick={onClose} className="btn-icon h-10 w-10 shrink-0" aria-label={t('Fechar')}>
               <X size={18} />
             </button>
           </div>
@@ -136,6 +139,7 @@ type ConfirmOptions = { title: string; message: ReactNode; confirmLabel: string;
 export function useConfirm() {
   const [state, setState] = useState<(ConfirmOptions & { resolve: (ok: boolean) => void }) | null>(null)
   const [busy, setBusy] = useState(false)
+  const { t } = useI18n()
 
   const ask = useCallback(
     (opts: ConfirmOptions) => new Promise<boolean>((resolve) => setState({ ...opts, resolve })),
@@ -156,7 +160,7 @@ export function useConfirm() {
       onClose={() => answer(false)}
       footer={
         <>
-          <button type="button" className="btn-secondary" onClick={() => answer(false)}>Voltar</button>
+          <button type="button" className="btn-secondary" onClick={() => answer(false)}>{t('Voltar')}</button>
           <button
             type="button"
             disabled={busy}
@@ -187,13 +191,14 @@ export function useConfirm() {
 /** Campo de senha com botão de olho para mostrar/ocultar o que foi digitado */
 export function PasswordInput(props: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>) {
   const [show, setShow] = useState(false)
+  const { t } = useI18n()
   return (
     <span className="relative block">
       <input {...props} type={show ? 'text' : 'password'} className={`field pr-14 ${props.className ?? ''}`} />
       <button
         type="button"
         onClick={() => setShow((v) => !v)}
-        aria-label={show ? 'Ocultar senha' : 'Mostrar senha'}
+        aria-label={show ? t('Ocultar senha') : t('Mostrar senha')}
         aria-pressed={show}
         className="absolute right-1.5 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-salvia-clara transition hover:text-lima focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lima/50"
       >
@@ -214,10 +219,11 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
 
 /** Aviso das telas que o profissional só pode ver */
 export function ReadOnlyNote() {
+  const { t } = useI18n()
   return (
     <p role="note" className="flex items-center gap-2 self-start rounded-full bg-nevoa px-4 py-2 text-sm font-medium text-ardosia">
       <Eye size={16} className="shrink-0 text-floresta" aria-hidden="true" />
-      Somente visualização. Só o administrador da conta pode alterar.
+      {t('Somente visualização. Só o administrador da conta pode alterar.')}
     </p>
   )
 }

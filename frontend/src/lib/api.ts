@@ -1,4 +1,5 @@
 /** Cliente HTTP da API do kliq manager. Em dev, o Vite faz proxy de /api para a porta 3000. */
+import { t, translateServer } from './i18n'
 
 const BASE = import.meta.env.VITE_API_URL ?? '/api'
 const TOKEN_KEY = 'kliq.token'
@@ -38,15 +39,16 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
   try {
     res = await fetch(`${BASE}${path}`, { ...init, headers, body })
   } catch {
-    throw new ApiError(0, 'Sem conexão com o servidor. Verifique se a API está rodando.')
+    throw new ApiError(0, t('Sem conexão com o servidor. Verifique se a API está rodando.'))
   }
 
   if (res.status === 401 && token) onUnauthorized?.()
   if (!res.ok) {
-    let msg = 'Algo deu errado. Tente novamente.'
+    let msg = t('Algo deu errado. Tente novamente.')
     try {
       const data = await res.json()
-      msg = Array.isArray(data.message) ? data.message[0] : data.message ?? msg
+      const raw = Array.isArray(data.message) ? data.message[0] : data.message
+      if (raw) msg = translateServer(String(raw))
     } catch { /* corpo vazio */ }
     throw new ApiError(res.status, msg)
   }
