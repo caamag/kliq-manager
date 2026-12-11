@@ -1,9 +1,10 @@
+import { useBillingStatus } from './billing'
+
 /**
- * Planos do Kliq e o que cada um libera.
- *
- * Estrutura pronta para o Stripe: cada combinação plano + período vira um Price no Stripe
- * (ex.: standard_monthly, standard_annual). Enquanto a cobrança não estiver ligada
- * (VITE_BILLING_ENFORCED diferente de "true"), todo mundo continua com acesso completo.
+ * Planos do Kliq e o que cada um libera. Só exibição: o valor cobrado vem do backend
+ * (backend/src/billing/plans.ts — mantenha os dois iguais).
+ * Enquanto o bloqueio por plano estiver desligado (VITE_BILLING_ENFORCED diferente de "true"),
+ * todo mundo continua com acesso completo.
  */
 
 export type PlanId = 'standard' | 'pro'
@@ -59,7 +60,6 @@ export const FEATURE_LABELS: { feature: Feature; label: string }[] = [
 
 export const INCLUDED_PROFESSIONALS = 5
 export const EXTRA_PROFESSIONAL_CENTS = 1499
-export const MAX_INSTALLMENTS = 12
 
 export const getPlan = (id: PlanId) => PLANS.find((p) => p.id === id)!
 
@@ -78,16 +78,16 @@ export function planAllows(plan: PlanId | null, feature: Feature) {
 }
 
 /**
- * O que a conta pode usar. Hoje: tudo liberado (cobrança desligada).
- * Quando o Stripe entrar, `plan` vem do backend (assinatura ativa da conta)
- * e as telas sem plano levam para /admin/assinatura.
+ * O que a conta pode usar. Com o bloqueio ligado, lê a assinatura no backend; enquanto carrega,
+ * não bloqueia (evita mandar para a Assinatura por engano). Sem plano ativo, as telas levam para /admin/assinatura.
  */
 export function useEntitlements() {
   const enforced = import.meta.env.VITE_BILLING_ENFORCED === 'true'
-  const plan: PlanId | null = null
+  const status = useBillingStatus(enforced)
+  const plan: PlanId | null = status?.active ? status.plan : null
   return {
     enforced,
     plan,
-    can: (feature: Feature) => !enforced || planAllows(plan, feature),
+    can: (feature: Feature) => !enforced || !status || planAllows(plan, feature),
   }
 }

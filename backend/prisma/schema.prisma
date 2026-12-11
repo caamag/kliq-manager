@@ -21,12 +21,49 @@ model Establishment {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  /// Assinatura do Kliq (Stripe). Sem plano = nunca assinou.
+  stripeCustomerId     String?   @unique
+  /// "standard" | "pro"
+  plan                 String?
+  /// "monthly" | "annual"
+  billingPeriod        String?
+  /// Acesso pago até aqui (a tolerância de dias é somada na leitura)
+  planExpiresAt        DateTime?
+  /// Assinatura recorrente no cartão (mensal); null no Pix e no anual
+  stripeSubscriptionId String?   @unique
+  /// true = o cartão é cobrado de novo no fim do período
+  autoRenew            Boolean   @default(false)
+
   hours         BusinessHour[]
   services      Service[]
   professionals Professional[]
   appointments  Appointment[]
   products      Product[]
   productSales  ProductSale[]
+  payments      BillingPayment[]
+}
+
+/// Cobrança da assinatura do Kliq. stripeId = pi_ (Pix e anual), sub_ (1ª mensal) ou in_ (renovação).
+model BillingPayment {
+  id              String        @id @default(uuid())
+  establishmentId String
+  establishment   Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  stripeId        String        @unique
+  /// "payment" (avulso) | "subscription" (1ª cobrança da mensal no cartão) | "renewal"
+  kind            String
+  plan            String
+  period          String
+  /// "pix" | "card" | "apple_pay" | "google_pay"
+  method          String
+  amountCents     Int
+  /// "pending" | "paid" | "failed"
+  status          String        @default("pending")
+  /// Até quando esta cobrança libera o acesso (preenchido ao pagar)
+  periodEnd       DateTime?
+  paidAt          DateTime?
+  createdAt       DateTime      @default(now())
+
+  @@index([establishmentId, createdAt])
 }
 
 /// Produto vendido no estabelecimento (uso exclusivo do admin)

@@ -90,6 +90,27 @@ O site inteiro (admin, página de agendamento, cancelamento e PDFs) funciona em 
 - As mensagens de erro da API continuam em português no servidor e são traduzidas no navegador (as conhecidas estão no fim de `translations.ts`).
 - Moeda continua em reais (R$) e o fuso em `America/Sao_Paulo`; só a escrita de datas e números muda.
 
+## Assinatura e pagamentos (Stripe)
+
+O estabelecimento assina o Kliq em **Assinatura** (`/admin/assinatura`): Standard ou Pro, mensal ou anual, com **Pix, cartão de crédito, Apple Pay ou Google Pay**. O valor é calculado no backend (`backend/src/billing/plans.ts`); o navegador só escolhe plano, período e forma de pagamento. O número do cartão é digitado nos campos da Stripe e nunca passa pelo Kliq.
+
+| Forma | Como cobra |
+| --- | --- |
+| Mensal no cartão / carteira | Assinatura da Stripe: renova sozinha todo mês; dá para cancelar ou retomar a renovação na tela |
+| Anual (qualquer forma) | Cobrança única que libera 12 meses (sem parcelamento por enquanto) |
+| Pix (mensal ou anual) | QR code + copia e cola; a tela confere sozinha quando o pagamento cai. No mensal, paga-se um Pix novo a cada mês |
+
+O acesso vale até o fim do período pago + `BILLING_GRACE_DAYS` (padrão 3) de tolerância. O bloqueio das telas por plano só liga com `VITE_BILLING_ENFORCED=true` no frontend.
+
+**Configuração**
+
+- `backend/.env`: `STRIPE_SECRET_KEY` (sk_test_… em dev) e `STRIPE_WEBHOOK_SECRET` (whsec_…). Sem a chave secreta, a cobrança fica desligada e o resto do Kliq funciona normalmente.
+- `frontend/.env`: `VITE_STRIPE_PUBLISHABLE_KEY` (pk_test_… em dev). Teste e produção nunca se misturam: pk_test com sk_test, pk_live com sk_live.
+- Os produtos/preços mensais são criados na Stripe automaticamente na primeira assinatura (lookup key `kliq_<plano>_monthly`).
+- **Webhook** (`POST /api/billing/webhook`): em dev, rode `stripe listen --forward-to localhost:3000/api/billing/webhook` e use o `whsec_` que ele mostrar. Em produção, crie o endpoint no painel da Stripe com os eventos `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.canceled`, `invoice.paid`, `customer.subscription.updated` e `customer.subscription.deleted`. Sem webhook, a tela ainda confirma o pagamento consultando a Stripe, mas as **renovações mensais** só chegam por ele.
+- **Apple Pay** só aparece em HTTPS, num domínio registrado em *Settings → Payment methods → Apple Pay* da Stripe (não funciona em `localhost`). O Google Pay aparece no Chrome com um cartão salvo.
+- Em modo teste: cartão `4242 4242 4242 4242` (aprovado), `4000 0025 0000 3155` (pede 3D Secure), `4000 0000 0000 9995` (recusado). O Pix de teste tem o link "Simular o pagamento".
+
 ## Testes e CI
 
 Os dois apps exigem **no mínimo 80% de cobertura** (linhas, branches, funções e statements); abaixo disso o comando falha.
@@ -149,6 +170,8 @@ O `vite-plugin-pwa` já gera manifest e service worker no `npm --prefix frontend
 | GET/POST/PUT/DELETE | `/api/professionals` | JWT |
 | GET/POST/PUT/DELETE | `/api/products` · `POST /api/products/:id/sales` · `POST /api/products/:id/restock` · `GET /api/products/sales` · `DELETE /api/products/sales/:id` | JWT |
 | GET | `/api/reports?months=1..6` | JWT |
+| GET | `/api/billing/status` · POST `/api/billing/checkout` · POST `/api/billing/payments/:id/sync` · POST `/api/billing/auto-renew/cancel` e `/resume` | JWT |
+| POST | `/api/billing/webhook` (assinatura `stripe-signature`) | — |
 | GET/POST | `/api/appointments` · `PATCH /api/appointments/:id/cancel` · `GET /api/appointments/slots` | JWT |
 | GET | `/api/public/:slug` · `/api/public/:slug/slots` | — |
 | POST | `/api/public/:slug/appointments` | — |

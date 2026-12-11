@@ -3,12 +3,16 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
+import { STRIPE } from '../src/billing/stripe.provider';
 import { nowLocal } from '../src/common/time';
 import { PrismaService } from '../src/prisma/prisma.service';
 
-export async function createApp() {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-  const app = configureApp(moduleRef.createNestApplication());
+/** `stripe`: troca o cliente do Stripe (um falso nos testes de cobrança; null = pagamentos desligados) */
+export async function createApp(opts: { stripe?: unknown } = {}) {
+  let builder = Test.createTestingModule({ imports: [AppModule] });
+  if ('stripe' in opts) builder = builder.overrideProvider(STRIPE).useValue(opts.stripe);
+  const moduleRef = await builder.compile();
+  const app = configureApp(moduleRef.createNestApplication({ rawBody: true }));
   await app.init();
   return { app, prisma: app.get(PrismaService) };
 }

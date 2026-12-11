@@ -1,29 +1,40 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  ArrowLeft, ArrowRight, BarChart3, CalendarDays, Check, CheckCircle2, Copy, CreditCard, Info, Loader2, Lock, QrCode, Sparkles, Users, X,
+  ArrowLeft, ArrowRight, BadgeCheck, BarChart3, CalendarDays, Check, CheckCircle2, Copy, CreditCard, ExternalLink, FlaskConical, Info, Loader2, Lock,
+  QrCode, RefreshCw, Sparkles, Users, X,
 } from 'lucide-react'
-import { startCheckout, type PixCharge } from '../../lib/billing'
+import { Elements, ExpressCheckoutElement, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js'
+import type { StripeElementLocale, StripeExpressCheckoutElementConfirmEvent } from '@stripe/stripe-js'
 import {
-  annualSavingsCents, chargeCents, EXTRA_PROFESSIONAL_CENTS, FEATURE_LABELS, INCLUDED_PROFESSIONALS, MAX_INSTALLMENTS, PLANS,
+  checkout, setAutoRenew, syncPayment, useBillingStatus,
+  type BillingStatus, type CheckoutResult, type PixCharge,
+} from '../../lib/billing'
+import { getStripe, stripeConfigured, stripeTestMode } from '../../lib/stripe'
+import {
+  annualSavingsCents, chargeCents, EXTRA_PROFESSIONAL_CENTS, FEATURE_LABELS, getPlan, INCLUDED_PROFESSIONALS, PLANS,
   type BillingPeriod, type PaymentMethod, type Plan,
 } from '../../lib/plans'
 import { brl, brlAmount } from '../../lib/format'
-import { locale, t, tr, useI18n } from '../../lib/i18n'
+import { locale, t, tr, useI18n, type Lang } from '../../lib/i18n'
+import { ApiError } from '../../lib/api'
 import { Alert } from '../../components/ui'
 
 type Step = 'plan' | 'payment' | 'done'
 
 /**
- * Assinatura: escolha do plano e do pagamento (Pix à vista ou cartão).
- * Telas prontas para o Stripe; por enquanto o pagamento é simulado (lib/billing).
+ * Assinatura: escolha do plano e do pagamento (Pix, cartão, Apple Pay ou Google Pay), com a Stripe.
+ * O valor é calculado no backend; aqui só se escolhe plano, período e forma de pagamento.
  */
 export default function Subscription() {
   const [step, setStep] = useState<Step>('plan')
   const [period, setPeriod] = useState<BillingPeriod>('annual')
   const [plan, setPlan] = useState<Plan | null>(null)
   const [method, setMethod] = useState<PaymentMethod>('pix')
+  const billing = useBillingStatus()
   useI18n()
+  // Pagamentos precisam da chave publicável no navegador e da secreta no servidor
+  const payable = stripeConfigured && billing?.enabled !== false
 
   // Chaves: em navegadores novos o scrollTo devolve uma Promise, que o React trataria como limpeza
   useEffect(() => { window.scrollTo({ top: 0 }) }, [step])
@@ -45,10 +56,20 @@ export default function Subscription() {
         <Steps step={step} />
       </div>
 
-      <p className="mx-auto flex max-w-2xl items-start gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-        <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-        {t('Demonstração: os pagamentos ainda não estão ligados. Nenhuma cobrança é feita nesta tela.')}
-      </p>
+      {!payable ? (
+        <p className="mx-auto flex max-w-2xl items-start gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+          {t('Os pagamentos ainda não estão disponíveis. Tente novamente mais tarde.')}
+        </p>
+      ) : stripeTestMode && step !== 'done' && (
+        <p className="mx-auto flex max-w-2xl items-start gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <FlaskConical size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+          {/* span: o <b> no meio não pode virar item do flex */}
+          <span>{tr('Modo de teste: nenhuma cobrança real é feita. Use o cartão <b>4242 4242 4242 4242</b>, qualquer validade futura e qualquer CVC.')}</span>
+        </p>
+      )}
+
+      {step === 'plan' && billing && <CurrentPlan billing={billing} />}
 
       {step === 'plan' && (
         <PlanPicker
@@ -58,7 +79,7 @@ export default function Subscription() {
         />
       )}
       {step === 'payment' && plan && (
-        <Payment plan={plan} period={period} method={method} onMethod={setMethod} onBack={() => setStep('plan')} onDone={() => setStep('done')} />
+        <Payment plan={plan} period={period} method={method} payable={payable} onMethod={setMethod} onBack={() => setStep('plan')} onDone={() => setStep('done')} />
       )}
       {step === 'done' && plan && <Done plan={plan} period={period} method={method} />}
     </div>
@@ -179,7 +200,7 @@ function PlanCard({ plan, period, onChoose }: { plan: Plan; period: BillingPerio
         </div>
         <div className="flex justify-between gap-3">
           <dt className="font-semibold">{t('Cobrança')}</dt>
-          <dd className={dark ? 'text-salvia-clara' : 'text-ardosia'}>{period === 'annual' ? t('anual, até {n}x', { n: MAX_INSTALLMENTS }) : t('mensal')}</dd>
+          <dd className={dark ? 'text-salvia-clara' : 'text-ardosia'}>{period === 'annual' ? t('anual') : t('mensal')}</dd>
         </div>
       </dl>
 
@@ -216,16 +237,87 @@ function PlanCard({ plan, period, onChoose }: { plan: Plan; period: BillingPerio
   )
 }
 
+/* ---------- Plano atual ---------- */
+
+function CurrentPlan({ billing }: { billing: BillingStatus }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  if (!billing.plan || !billing.expiresAt) return null
+
+  const plan = getPlan(billing.plan)
+  const date = new Date(billing.expiresAt).toLocaleDateString(locale(), { day: '2-digit', month: 'long', year: 'numeric' })
+  const text = !billing.active
+    ? t('Venceu em {date}. Escolha um plano para continuar.', { date })
+    : billing.inGrace
+      ? t('Venceu em {date}. Renove para não perder o acesso.', { date })
+      : billing.autoRenew
+        ? t('Renova automaticamente em {date}.', { date })
+        : t('Ativo até {date}.', { date })
+
+  async function toggle(on: boolean) {
+    setBusy(true)
+    setError('')
+    try {
+      await setAutoRenew(on)
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t('Algo deu errado. Tente novamente.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section aria-label={t('Seu plano')} className="card mx-auto flex w-full max-w-[860px] flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-start gap-3">
+        <span className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${billing.active ? 'bg-broto text-floresta' : 'bg-amber-50 text-amber-800'}`}>
+          <BadgeCheck size={20} />
+        </span>
+        <div className="flex flex-col gap-0.5">
+          <p className="font-semibold">
+            {t('Seu plano: {name}', { name: plan.name })}
+            <span className="ml-2 text-sm font-normal text-ardosia">{billing.period === 'annual' ? t('Anual') : t('Mensal')}</span>
+          </p>
+          <p className="text-sm text-ardosia">{text}</p>
+          {error && <div className="mt-2"><Alert>{error}</Alert></div>}
+        </div>
+      </div>
+      {billing.active && billing.subscription && (
+        <button type="button" className="btn-secondary shrink-0" disabled={busy} onClick={() => toggle(!billing.autoRenew)}>
+          {busy ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
+          {billing.autoRenew ? t('Cancelar renovação') : t('Retomar renovação')}
+        </button>
+      )}
+    </section>
+  )
+}
+
 /* ---------- 2. Pagamento ---------- */
 
-function Payment({ plan, period, method, onMethod, onBack, onDone }: {
+const STRIPE_LOCALE: Record<Lang, StripeElementLocale> = { pt: 'pt-BR', en: 'en', es: 'es' }
+
+/** Visual dos campos da Stripe no padrão do Kliq */
+const APPEARANCE = {
+  theme: 'stripe' as const,
+  variables: {
+    colorPrimary: '#195609',
+    colorText: '#031C04',
+    colorTextSecondary: '#435559',
+    colorDanger: '#B42318',
+    fontFamily: 'Inter, system-ui, sans-serif',
+    borderRadius: '12px',
+  },
+}
+
+function Payment({ plan, period, method, payable, onMethod, onBack, onDone }: {
   plan: Plan
   period: BillingPeriod
   method: PaymentMethod
+  payable: boolean
   onMethod: (m: PaymentMethod) => void
   onBack: () => void
   onDone: () => void
 }) {
+  const { lang } = useI18n()
   const total = chargeCents(plan, period)
 
   return (
@@ -235,31 +327,26 @@ function Payment({ plan, period, method, onMethod, onBack, onDone }: {
           <ArrowLeft size={16} /> {t('Trocar de plano')}
         </button>
 
-        <ExpressCheckout plan={plan} period={period} onPaid={(wallet) => { onMethod(wallet); onDone() }} />
-
-        <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.12em] text-salvia" aria-hidden="true">
-          <span className="h-px flex-1 bg-borda" /> {t('ou pague com')} <span className="h-px flex-1 bg-borda" />
-        </div>
-
-        <div role="radiogroup" aria-label={t('Forma de pagamento')} className="grid gap-3 sm:grid-cols-2">
-          <MethodOption
-            active={method === 'pix'}
-            onClick={() => onMethod('pix')}
-            icon={QrCode}
-            title={t('Pix à vista')}
-            text={period === 'annual' ? t('{price} de uma vez', { price: brl(total) }) : t('{price} por mês', { price: brl(total) })}
-          />
-          <MethodOption
-            active={method === 'card'}
-            onClick={() => onMethod('card')}
-            icon={CreditCard}
-            title={t('Cartão de crédito')}
-            text={period === 'annual' ? t('Até {n}x de {price} sem juros', { n: MAX_INSTALLMENTS, price: brl(plan.annualMonthlyCents) }) : t('Cobrança automática todo mês')}
-          />
-        </div>
-
-        {method === 'pix' && <PixForm plan={plan} period={period} onDone={onDone} />}
-        {method === 'card' && <CardForm plan={plan} period={period} onDone={onDone} />}
+        {payable ? (
+          // Recriado ao trocar plano/período/idioma: a Stripe não muda o modo de um Elements já montado
+          <Elements
+            key={`${plan.id}-${period}-${lang}`}
+            stripe={getStripe()}
+            options={{
+              mode: period === 'monthly' ? 'subscription' : 'payment',
+              amount: total,
+              currency: 'brl',
+              paymentMethodCreation: 'manual',
+              allowedPaymentMethodTypes: ['card'],
+              locale: STRIPE_LOCALE[lang],
+              appearance: APPEARANCE,
+            }}
+          >
+            <PaymentOptions plan={plan} period={period} method={method} onMethod={onMethod} onDone={onDone} />
+          </Elements>
+        ) : (
+          <Alert>{t('Os pagamentos ainda não estão disponíveis. Tente novamente mais tarde.')}</Alert>
+        )}
       </section>
 
       <Summary plan={plan} period={period} className="order-1 lg:order-2 lg:sticky lg:top-8" />
@@ -267,84 +354,305 @@ function Payment({ plan, period, method, onMethod, onBack, onDone }: {
   )
 }
 
-type Wallet = 'apple_pay' | 'google_pay'
-
-const WALLETS: { id: Wallet; label: string }[] = [
-  { id: 'apple_pay', label: 'Apple Pay' },
-  { id: 'google_pay', label: 'Google Pay' },
-]
+const errorText = (e: unknown) => (e instanceof ApiError || e instanceof Error) && e.message ? e.message : t('Algo deu errado. Tente novamente.')
 
 /**
- * Pagamento rápido com a carteira do aparelho.
- * Com o Stripe, vira o Express Checkout Element: cada botão só aparece onde a carteira
- * existe (Apple Pay no Safari/iPhone/Mac, Google Pay no Chrome/Android). Na demonstração, os dois ficam visíveis.
+ * Cobra no backend com o cartão (PaymentMethod do Elements) e trata o 3D Secure.
+ * Devolve true quando pagou; 'pending' quando o banco ainda está processando.
  */
-function ExpressCheckout({ plan, period, onPaid }: { plan: Plan; period: BillingPeriod; onPaid: (w: Wallet) => void }) {
-  const [busy, setBusy] = useState<Wallet | null>(null)
-  const total = chargeCents(plan, period)
+function useCardPayment(plan: Plan, period: BillingPeriod) {
+  const stripe = useStripe()
+  const elements = useElements()
 
-  async function pay(wallet: Wallet) {
-    setBusy(wallet)
+  return async (method: Exclude<PaymentMethod, 'pix'>): Promise<true | 'pending'> => {
+    if (!stripe || !elements) throw new Error(t('O pagamento ainda está carregando. Tente de novo em instantes.'))
+    const { error: invalid } = await elements.submit()
+    if (invalid) throw new Error(invalid.message)
+    const { error, paymentMethod } = await stripe.createPaymentMethod({ elements })
+    if (error) throw new Error(error.message)
+
+    const res: CheckoutResult = await checkout({ plan: plan.id, period, method, paymentMethodId: paymentMethod.id })
+    if (res.status === 'paid') {
+      await syncPayment(res.id).catch(() => undefined)
+      return true
+    }
+    if (res.status === 'requires_action') {
+      const { error: authError } = await stripe.handleNextAction({ clientSecret: res.clientSecret })
+      if (authError) throw new Error(authError.message)
+    }
+    const synced = await syncPayment(res.id)
+    if (synced.status === 'paid') return true
+    if (synced.status === 'pending') return 'pending'
+    throw new Error(t('O pagamento foi recusado. Confira os dados ou use outro cartão.'))
+  }
+}
+
+function PaymentOptions({ plan, period, method, onMethod, onDone }: {
+  plan: Plan
+  period: BillingPeriod
+  method: PaymentMethod
+  onMethod: (m: PaymentMethod) => void
+  onDone: () => void
+}) {
+  const total = chargeCents(plan, period)
+  const pay = useCardPayment(plan, period)
+  const [wallets, setWallets] = useState(false)
+  const [walletError, setWalletError] = useState('')
+  const [pending, setPending] = useState(false)
+
+  async function onWallet(event: StripeExpressCheckoutElementConfirmEvent) {
+    const wallet = event.expressPaymentType === 'apple_pay' ? 'apple_pay' : 'google_pay'
+    setWalletError('')
     try {
-      await startCheckout({ plan: plan.id, period, method: wallet })
-      onPaid(wallet)
-    } finally {
-      setBusy(null)
+      const result = await pay(wallet)
+      onMethod(wallet)
+      if (result === 'pending') setPending(true)
+      else onDone()
+    } catch (e) {
+      event.paymentFailed({ reason: 'fail' })
+      setWalletError(errorText(e))
     }
   }
 
+  if (pending) return <PendingNotice />
+
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-0.5">
-        <h2 className="font-semibold">{t('Pagamento rápido')}</h2>
-        <p className="text-sm text-ardosia">
-          {t('Confirme com a digital, o rosto ou a senha do aparelho.')}{' '}
-          {period === 'annual' ? t('Cobrança de {price} à vista.', { price: brl(total) }) : t('Cobrança de {price} todo mês.', { price: brl(total) })}
-        </p>
+    <>
+      {/* Apple Pay / Google Pay: a Stripe só mostra o botão onde a carteira existe no aparelho */}
+      <div className={wallets ? 'flex flex-col gap-3' : 'hidden'}>
+        <div className="flex flex-col gap-0.5">
+          <h2 className="font-semibold">{t('Pagamento rápido')}</h2>
+          <p className="text-sm text-ardosia">
+            {t('Confirme com a digital, o rosto ou a senha do aparelho.')}{' '}
+            {period === 'annual' ? t('Cobrança de {price} à vista.', { price: brl(total) }) : t('Cobrança de {price} todo mês.', { price: brl(total) })}
+          </p>
+        </div>
+        <ExpressCheckoutElement
+          options={{
+            buttonHeight: 48,
+            buttonType: { applePay: period === 'monthly' ? 'subscribe' : 'buy', googlePay: period === 'monthly' ? 'subscribe' : 'buy' },
+            paymentMethods: { applePay: 'auto', googlePay: 'auto', link: 'never', amazonPay: 'never', paypal: 'never', klarna: 'never' },
+          }}
+          onReady={({ availablePaymentMethods: m }) => setWallets(!!m && (m.applePay || m.googlePay))}
+          onConfirm={onWallet}
+        />
+        {walletError && <Alert>{walletError}</Alert>}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {WALLETS.map((w) => (
-          <button
-            key={w.id}
-            type="button"
-            onClick={() => pay(w.id)}
-            disabled={!!busy}
-            aria-label={t('Pagar com {name}', { name: w.label })}
-            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-black px-5 text-[15px] font-semibold text-white transition hover:bg-noite disabled:opacity-70"
-          >
-            {busy === w.id ? <Loader2 size={18} className="animate-spin" /> : <WalletMark wallet={w.id} />}
-            <span>{busy === w.id ? t('Confirmando…') : w.label}</span>
-          </button>
-        ))}
+
+      {wallets && (
+        <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.12em] text-salvia" aria-hidden="true">
+          <span className="h-px flex-1 bg-borda" /> {t('ou pague com')} <span className="h-px flex-1 bg-borda" />
+        </div>
+      )}
+
+      <div role="radiogroup" aria-label={t('Forma de pagamento')} className="grid gap-3 sm:grid-cols-2">
+        <MethodOption
+          active={method === 'pix'}
+          onClick={() => onMethod('pix')}
+          icon={QrCode}
+          title={t('Pix à vista')}
+          text={period === 'annual' ? t('{price} de uma vez', { price: brl(total) }) : t('{price} por mês', { price: brl(total) })}
+        />
+        <MethodOption
+          active={method === 'card'}
+          onClick={() => onMethod('card')}
+          icon={CreditCard}
+          title={t('Cartão de crédito')}
+          text={period === 'annual' ? t('{price} de uma vez', { price: brl(total) }) : t('Cobrança automática todo mês')}
+        />
       </div>
+
+      {method === 'pix' && <PixForm plan={plan} period={period} onDone={onDone} />}
+      {method === 'card' && <CardForm plan={plan} period={period} pay={pay} onDone={onDone} onPending={() => setPending(true)} />}
+    </>
+  )
+}
+
+function PendingNotice() {
+  return (
+    <div className="flex flex-col items-center gap-3 py-6 text-center">
+      <Loader2 size={28} className="animate-spin text-floresta" />
+      <p className="font-semibold">{t('Pagamento em processamento')}</p>
+      <p className="max-w-sm text-sm text-ardosia">{t('O banco ainda está confirmando. A assinatura é ativada assim que o pagamento for aprovado.')}</p>
     </div>
   )
 }
 
-/** Marca simples para o botão (o Stripe desenha os botões oficiais quando estiver ligado) */
-function WalletMark({ wallet }: { wallet: Wallet }) {
-  if (wallet === 'apple_pay') {
+const POLL_MS = 4000
+
+function PixForm({ plan, period, onDone }: { plan: Plan; period: BillingPeriod; onDone: () => void }) {
+  const [charge, setCharge] = useState<{ id: string; pix: PixCharge } | null>(null)
+  const [qr, setQr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [error, setError] = useState('')
+  const [note, setNote] = useState('')
+  const [expired, setExpired] = useState(false)
+  const doneRef = useRef(onDone)
+  doneRef.current = onDone
+
+  async function generate() {
+    setBusy(true)
+    setError('')
+    setExpired(false)
+    try {
+      const res = await checkout({ plan: plan.id, period, method: 'pix' })
+      if (!('pix' in res) || !res.pix) throw new Error(t('Não foi possível gerar o Pix. Tente novamente.'))
+      setCharge({ id: res.id, pix: res.pix })
+      const QR = await import('qrcode')
+      setQr(await QR.toDataURL(res.pix.copyPaste, { margin: 1, width: 360, color: { dark: '#031C04', light: '#FFFFFF' } }))
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // Confere de tempos em tempos se o Pix caiu
+  useEffect(() => {
+    if (!charge || expired) return
+    let stop = false
+    const timer = setInterval(async () => {
+      try {
+        const res = await syncPayment(charge.id)
+        if (stop) return
+        if (res.status === 'paid') doneRef.current()
+        else if (res.status === 'failed') setExpired(true)
+      } catch { /* tenta de novo no próximo ciclo */ }
+    }, POLL_MS)
+    return () => { stop = true; clearInterval(timer) }
+  }, [charge, expired])
+
+  async function checkNow() {
+    if (!charge) return
+    setChecking(true)
+    setNote('')
+    try {
+      const res = await syncPayment(charge.id)
+      if (res.status === 'paid') return onDone()
+      if (res.status === 'failed') return setExpired(true)
+      setNote(t('Ainda não recebemos o pagamento. Pode levar alguns segundos depois de pagar.'))
+    } catch (e) {
+      setNote(errorText(e))
+    } finally {
+      setChecking(false)
+    }
+  }
+
+  async function copy() {
+    if (!charge) return
+    try {
+      await navigator.clipboard.writeText(charge.pix.copyPaste)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch { /* sem área de transferência */ }
+  }
+
+  if (!charge || expired) {
     return (
-      <svg viewBox="0 0 17 20" width="15" height="18" aria-hidden="true" fill="currentColor">
-        <path d="M14.1 10.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.5 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4ZM11.6 3c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.5-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.4Z" />
-      </svg>
+      <div className="flex flex-col gap-4">
+        {expired
+          ? <Alert>{t('Este Pix expirou ou não foi aprovado. Gere um novo código.')}</Alert>
+          : (
+            <p className="text-sm text-ardosia">
+              {t('Ao gerar o Pix, você recebe um QR code e um código copia e cola. A assinatura é ativada assim que o pagamento for confirmado.')}
+              {period === 'monthly' && ` ${t('No plano mensal, um novo Pix é gerado a cada mês.')}`}
+            </p>
+          )}
+        {error && <Alert>{error}</Alert>}
+        <button type="button" onClick={generate} disabled={busy} className="btn-primary justify-between">
+          {busy ? t('Gerando Pix…') : t('Gerar Pix de {price}', { price: brl(chargeCents(plan, period)) })}
+          <span className="btn-dot">{busy ? <Loader2 size={16} className="animate-spin" /> : <QrCode size={16} />}</span>
+        </button>
+      </div>
     )
   }
+
   return (
-    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-      <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.8Z" />
-      <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24Z" />
-      <path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.3a12 12 0 0 0 0 10.8l4-3.1Z" />
-      <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9Z" />
-    </svg>
+    <div className="flex flex-col items-center gap-5 text-center">
+      <div className="rounded-2xl border border-borda bg-white p-3">
+        {qr ? <img src={qr} alt={t('QR code do Pix')} className="h-48 w-48" /> : <div className="h-48 w-48" />}
+      </div>
+      <p className="text-sm text-ardosia">
+        {tr('Abra o app do seu banco, escolha <b>Pagar com Pix</b> e aponte a câmera. O código vale até {time}.', {
+          time: new Date(charge.pix.expiresAt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }),
+        })}
+      </p>
+      <div className="flex w-full flex-wrap items-center gap-2 rounded-2xl border border-borda bg-broto p-2 pl-4 text-left">
+        <span className="min-w-0 flex-1 break-all font-mono text-xs text-floresta">{charge.pix.copyPaste}</span>
+        <button type="button" className="btn-secondary" onClick={copy}>
+          {copied ? <Check size={16} className="text-floresta" /> : <Copy size={16} />} {copied ? t('Copiado') : t('Copiar código')}
+        </button>
+      </div>
+      <p className="flex items-center gap-2 text-sm text-ardosia" role="status">
+        <Loader2 size={14} className="animate-spin" aria-hidden="true" /> {t('Aguardando o pagamento…')}
+      </p>
+      {charge.pix.testUrl && (
+        <a href={charge.pix.testUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-semibold text-floresta hover:text-noite">
+          <FlaskConical size={14} /> {t('Simular o pagamento (modo de teste)')} <ExternalLink size={14} />
+        </a>
+      )}
+      {note && <p className="text-sm text-ardosia">{note}</p>}
+      <button type="button" onClick={checkNow} disabled={checking} className="btn-primary w-full justify-between">
+        {checking ? t('Conferindo…') : t('Já paguei')}
+        <span className="btn-dot">{checking ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}</span>
+      </button>
+    </div>
   )
 }
 
-const METHOD_LABEL: Record<PaymentMethod, string> = {
-  pix: 'Pix',
-  card: 'cartão de crédito',
-  apple_pay: 'Apple Pay',
-  google_pay: 'Google Pay',
+function CardForm({ plan, period, pay, onDone, onPending }: {
+  plan: Plan
+  period: BillingPeriod
+  pay: ReturnType<typeof useCardPayment>
+  onDone: () => void
+  onPending: () => void
+}) {
+  // Campos da Stripe (iframe): o número do cartão nunca passa pelo Kliq
+  const [ready, setReady] = useState(false)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const total = chargeCents(plan, period)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setError('')
+    setBusy(true)
+    try {
+      const result = await pay('card')
+      if (result === 'pending') onPending()
+      else onDone()
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      {!ready && (
+        <p className="flex items-center gap-2 py-6 text-sm text-ardosia" role="status">
+          <Loader2 size={16} className="animate-spin" aria-hidden="true" /> {t('Carregando o formulário do cartão…')}
+        </p>
+      )}
+      <PaymentElement
+        options={{ layout: 'tabs', wallets: { applePay: 'never', googlePay: 'never' } }}
+        onReady={() => setReady(true)}
+      />
+      <p className="text-sm text-ardosia">
+        {period === 'monthly'
+          ? t('O valor de {price} é cobrado automaticamente todo mês. Cancele quando quiser.', { price: brl(total) })
+          : t('Cobrança única de {price}, válida por 12 meses.', { price: brl(total) })}
+      </p>
+      {error && <Alert>{error}</Alert>}
+      <button type="submit" disabled={busy || !ready} className="btn-primary justify-between">
+        {busy ? t('Processando…') : t('Assinar {name}', { name: plan.name })}
+        <span className="btn-dot">{busy ? <Loader2 size={16} className="animate-spin" /> : <Lock size={16} />}</span>
+      </button>
+    </form>
+  )
 }
 
 function MethodOption({ active, onClick, icon: Icon, title, text }: { active: boolean; onClick: () => void; icon: typeof QrCode; title: string; text: string }) {
@@ -366,143 +674,6 @@ function MethodOption({ active, onClick, icon: Icon, title, text }: { active: bo
         <span className="text-sm text-ardosia">{text}</span>
       </span>
     </button>
-  )
-}
-
-function PixForm({ plan, period, onDone }: { plan: Plan; period: BillingPeriod; onDone: () => void }) {
-  const [charge, setCharge] = useState<PixCharge | null>(null)
-  const [qr, setQr] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [copied, setCopied] = useState(false)
-
-  async function generate() {
-    setBusy(true)
-    try {
-      const c = await startCheckout({ plan: plan.id, period, method: 'pix' })
-      if (c.kind !== 'pix') return
-      setCharge(c)
-      const QR = await import('qrcode')
-      setQr(await QR.toDataURL(c.copyPaste, { margin: 1, width: 360, color: { dark: '#031C04', light: '#FFFFFF' } }))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function copy() {
-    if (!charge) return
-    try {
-      await navigator.clipboard.writeText(charge.copyPaste)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    } catch { /* sem área de transferência */ }
-  }
-
-  if (!charge) {
-    return (
-      <div className="flex flex-col gap-4">
-        <p className="text-sm text-ardosia">
-          {t('Ao gerar o Pix, você recebe um QR code e um código copia e cola. A assinatura é ativada assim que o pagamento for confirmado.')}
-          {period === 'monthly' && ` ${t('No plano mensal, um novo Pix é gerado a cada mês.')}`}
-        </p>
-        <button type="button" onClick={generate} disabled={busy} className="btn-primary justify-between">
-          {busy ? t('Gerando Pix…') : t('Gerar Pix de {price}', { price: brl(chargeCents(plan, period)) })}
-          <span className="btn-dot">{busy ? <Loader2 size={16} className="animate-spin" /> : <QrCode size={16} />}</span>
-        </button>
-      </div>
-    )
-  }
-
-  return (
-    <div className="flex flex-col items-center gap-5 text-center">
-      <div className="rounded-2xl border border-borda bg-white p-3">
-        {qr ? <img src={qr} alt={t('QR code do Pix (demonstração)')} className="h-48 w-48" /> : <div className="h-48 w-48" />}
-      </div>
-      <p className="text-sm text-ardosia">
-        {tr('Abra o app do seu banco, escolha <b>Pagar com Pix</b> e aponte a câmera. O código vale até {time}.', {
-          time: charge.expiresAt.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }),
-        })}
-      </p>
-      <div className="flex w-full flex-wrap items-center gap-2 rounded-2xl border border-borda bg-broto p-2 pl-4 text-left">
-        <span className="min-w-0 flex-1 break-all font-mono text-xs text-floresta">{charge.copyPaste}</span>
-        <button type="button" className="btn-secondary" onClick={copy}>
-          {copied ? <Check size={16} className="text-floresta" /> : <Copy size={16} />} {copied ? t('Copiado') : t('Copiar código')}
-        </button>
-      </div>
-      <button type="button" onClick={onDone} className="btn-primary w-full justify-between">
-        {t('Já paguei')}
-        <span className="btn-dot"><Check size={16} /></span>
-      </button>
-    </div>
-  )
-}
-
-const cardDigits = (v: string) => v.replace(/\D/g, '').slice(0, 16)
-const maskCard = (v: string) => cardDigits(v).replace(/(\d{4})(?=\d)/g, '$1 ')
-const maskExpiry = (v: string) => v.replace(/\D/g, '').slice(0, 4).replace(/^(\d{2})(\d)/, '$1/$2')
-
-function CardForm({ plan, period, onDone }: { plan: Plan; period: BillingPeriod; onDone: () => void }) {
-  // Campos de demonstração: com o Stripe, viram o Stripe Elements e o número do cartão nunca passa pelo Kliq
-  const [number, setNumber] = useState('')
-  const [holder, setHolder] = useState('')
-  const [expiry, setExpiry] = useState('')
-  const [cvc, setCvc] = useState('')
-  const [installments, setInstallments] = useState(period === 'annual' ? MAX_INSTALLMENTS : 1)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const total = chargeCents(plan, period)
-
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    if (cardDigits(number).length < 13) return setError(t('Confira o número do cartão.'))
-    if (holder.trim().length < 3) return setError(t('Informe o nome como está no cartão.'))
-    if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(expiry)) return setError(t('Informe a validade no formato MM/AA.'))
-    if (!/^\d{3,4}$/.test(cvc)) return setError(t('Confira o código de segurança.'))
-    setError('')
-    setBusy(true)
-    try {
-      await startCheckout({ plan: plan.id, period, method: 'card', installments })
-      onDone()
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2" autoComplete="off">
-      <label className="field-label sm:col-span-2">
-        {t('Número do cartão')}
-        <input className="field" inputMode="numeric" value={number} onChange={(e) => setNumber(maskCard(e.target.value))} placeholder="0000 0000 0000 0000" />
-      </label>
-      <label className="field-label sm:col-span-2">
-        {t('Nome impresso no cartão')}
-        <input className="field" value={holder} onChange={(e) => setHolder(e.target.value.toUpperCase())} placeholder={t('COMO ESTÁ NO CARTÃO')} />
-      </label>
-      <label className="field-label">
-        {t('Validade')}
-        <input className="field" inputMode="numeric" value={expiry} onChange={(e) => setExpiry(maskExpiry(e.target.value))} placeholder={t('MM/AA')} />
-      </label>
-      <label className="field-label">
-        {t('Código de segurança')}
-        <input className="field" inputMode="numeric" value={cvc} onChange={(e) => setCvc(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="CVV" />
-      </label>
-      {period === 'annual' ? (
-        <label className="field-label sm:col-span-2">
-          {t('Parcelas')}
-          <select className="field" value={installments} onChange={(e) => setInstallments(Number(e.target.value))}>
-            {Array.from({ length: MAX_INSTALLMENTS }, (_, i) => i + 1).map((n) => (
-              <option key={n} value={n}>{n === 1 ? t('À vista: {price}', { price: brl(total) }) : t('{n}x de {price} sem juros', { n, price: brl(Math.round(total / n)) })}</option>
-            ))}
-          </select>
-        </label>
-      ) : (
-        <p className="text-sm text-ardosia sm:col-span-2">{t('O valor de {price} é cobrado automaticamente todo mês. Cancele quando quiser.', { price: brl(total) })}</p>
-      )}
-      {error && <div className="sm:col-span-2"><Alert>{error}</Alert></div>}
-      <button type="submit" disabled={busy} className="btn-primary justify-between sm:col-span-2">
-        {busy ? t('Processando…') : t('Assinar {name}', { name: plan.name })}
-        <span className="btn-dot">{busy ? <Loader2 size={16} className="animate-spin" /> : <Lock size={16} />}</span>
-      </button>
-    </form>
   )
 }
 
@@ -542,6 +713,13 @@ function Summary({ plan, period, className = '' }: { plan: Plan; period: Billing
   )
 }
 
+const METHOD_LABEL: Record<PaymentMethod, string> = {
+  pix: 'Pix',
+  card: 'cartão de crédito',
+  apple_pay: 'Apple Pay',
+  google_pay: 'Google Pay',
+}
+
 /* ---------- 3. Confirmação ---------- */
 
 function Done({ plan, period, method }: { plan: Plan; period: BillingPeriod; method: PaymentMethod }) {
@@ -554,7 +732,7 @@ function Done({ plan, period, method }: { plan: Plan; period: BillingPeriod; met
         <h2 className="text-2xl font-bold">{t('Plano {name} ativado', { name: plan.name })}</h2>
         <p className="text-ardosia">
           {t(period === 'annual' ? 'Assinatura anual paga com {method}.' : 'Assinatura mensal paga com {method}.', { method: t(METHOD_LABEL[method]) })}{' '}
-          {t('Nesta demonstração, nenhuma cobrança foi feita.')}
+          {period === 'monthly' && method !== 'pix' && t('A renovação é automática; cancele quando quiser nesta tela.')}
         </p>
       </div>
       <Link to="/admin" className="btn-primary justify-between self-stretch">
