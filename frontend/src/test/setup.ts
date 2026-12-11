@@ -6,6 +6,7 @@ import { afterAll, afterEach, expect, vi } from 'vitest'
 Object.defineProperty(navigator, 'language', { value: 'pt-BR', configurable: true })
 Object.defineProperty(navigator, 'languages', { value: ['pt-BR'], configurable: true })
 const { missingTranslations, setLang } = await import('../lib/i18n')
+const { setBillingStatus } = await import('../lib/billing')
 
 // jsdom não implementa <dialog>.showModal/close
 if (!HTMLDialogElement.prototype.showModal) {
@@ -24,10 +25,12 @@ window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListe
 afterEach(() => {
   cleanup()
   setLang('pt')
+  setBillingStatus(null)
   localStorage.clear()
   sessionStorage.clear()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
 })
 
 // Todo texto que as telas usaram nos testes precisa estar traduzido em lib/translations.ts

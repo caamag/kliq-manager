@@ -9,6 +9,7 @@ import { AppointmentsModule } from './appointments/appointments.module';
 import { PublicModule } from './public/public.module';
 import { ProductsModule } from './products/products.module';
 import { ReportsModule } from './reports/reports.module';
+import { BillingModule } from './billing/billing.module';
 import { HealthController } from './health.controller';
 import { jwtSecret } from './common/jwt-secret';
 
@@ -28,6 +29,7 @@ import { jwtSecret } from './common/jwt-secret';
     PublicModule,
     ProductsModule,
     ReportsModule,
+    BillingModule,
   ],
   controllers: [HealthController],
 })
