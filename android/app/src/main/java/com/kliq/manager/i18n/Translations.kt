@@ -5,7 +5,7 @@ package com.kliq.manager.i18n
 /** Texto em português (a chave) -> [inglês, espanhol] */
 internal object Translations {
     val table: Map<String, Array<String>> by lazy {
-        val m = HashMap<String, Array<String>>(1442)
+        val m = HashMap<String, Array<String>>(1444)
         part0(m)
         part1(m)
         part2(m)
@@ -22,6 +22,7 @@ internal object Translations {
         m["Mostrar senha"] = arrayOf("Show password", "Mostrar contraseña")
         m["Somente visualização. Só o administrador da conta pode alterar."] = arrayOf("View only. Only the account administrator can make changes.", "Solo lectura. Solo el administrador de la cuenta puede hacer cambios.")
         m["Sem conexão com o servidor. Verifique se a API está rodando."] = arrayOf("Can’t reach the server. Check that the API is running.", "Sin conexión con el servidor. Verifica que la API esté funcionando.")
+        m["Sem conexão com a internet. Confira o sinal e tente de novo."] = arrayOf("No internet connection. Check your signal and try again.", "Sin conexión a internet. Revisa la señal e inténtalo de nuevo.")
         m["Algo deu errado. Tente novamente."] = arrayOf("Something went wrong. Please try again.", "Algo salió mal. Inténtalo de nuevo.")
         m["Não foi possível salvar."] = arrayOf("Couldn’t save.", "No se pudo guardar.")
         m["Não foi possível atualizar."] = arrayOf("Couldn’t update.", "No se pudo actualizar.")
@@ -262,10 +263,10 @@ internal object Translations {
         m["Cancelar agendamento de {name}"] = arrayOf("Cancel {name}’s appointment", "Cancelar la cita de {name}")
         m["{n} agendamento(s)"] = arrayOf("{n} appointment(s)", "{n} cita(s)")
         m["{total} agendamento(s) confirmado(s) em {month}. Toque em um dia para ver a lista."] = arrayOf("{total} confirmed appointment(s) in {month}. Tap a day to see the list.", "{total} cita(s) confirmada(s) en {month}. Toca un día para ver la lista.")
-        m["Não foi possível agendar."] = arrayOf("Couldn’t book.", "No se pudo reservar.")
     }
 
     private fun part1(m: HashMap<String, Array<String>>) {
+        m["Não foi possível agendar."] = arrayOf("Couldn’t book.", "No se pudo reservar.")
         m["Escolha um horário"] = arrayOf("Choose a time", "Elige un horario")
         m["Sem horários livres"] = arrayOf("No free times", "Sin horarios libres")
         m["Nome do cliente"] = arrayOf("Customer name", "Nombre del cliente")
@@ -515,10 +516,10 @@ internal object Translations {
         m["O pagamento ainda está carregando. Tente de novo em instantes."] = arrayOf("Payment is still loading. Try again in a moment.", "El pago aún se está cargando. Inténtalo de nuevo en un momento.")
         m["Pagamento em processamento"] = arrayOf("Payment processing", "Pago en proceso")
         m["Ainda não recebemos o pagamento. Pode levar alguns segundos depois de pagar."] = arrayOf("We haven’t received the payment yet. It may take a few seconds after you pay.", "Aún no recibimos el pago. Puede tardar unos segundos después de pagar.")
-        m["Este Pix expirou ou não foi aprovado. Gere um novo código."] = arrayOf("This Pix expired or wasn’t approved. Generate a new code.", "Este Pix venció o no fue aprobado. Genera un código nuevo.")
     }
 
     private fun part2(m: HashMap<String, Array<String>>) {
+        m["Este Pix expirou ou não foi aprovado. Gere um novo código."] = arrayOf("This Pix expired or wasn’t approved. Generate a new code.", "Este Pix venció o no fue aprobado. Genera un código nuevo.")
         m["QR code do Pix"] = arrayOf("Pix QR code", "Código QR de Pix")
         m["Aguardando o pagamento…"] = arrayOf("Waiting for payment…", "Esperando el pago…")
         m["Simular o pagamento (modo de teste)"] = arrayOf("Simulate the payment (test mode)", "Simular el pago (modo de prueba)")

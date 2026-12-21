@@ -54,6 +54,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.kliq.manager.data.Api
 import com.kliq.manager.data.Appointment
 import com.kliq.manager.data.Professional
@@ -171,6 +173,12 @@ fun AgendaScreen(onNavigate: (Section) -> Unit) {
     }
     // Push recebido com o app aberto: recarrega
     LaunchedEffect(Push.tick) { if (Push.tick > 0) reload++ }
+    // Voltou para o app (outro app, tela bloqueada, sem sinal por um tempo): busca a agenda de novo.
+    // O primeiro ON_RESUME chega junto com a tela e é pulado, porque a carga inicial já acontece abaixo.
+    var resumedOnce by remember { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (resumedOnce) reload++ else resumedOnce = true
+    }
 
     val (from, to) = periodRange(period, today)
     val (calFrom, calTo) = monthRange(today, calOffset)

@@ -16,8 +16,8 @@ android {
         applicationId = "com.kliq.manager"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.2.2"
+        versionCode = 5
+        versionName = "0.2.3"
 
         buildConfigField("String", "API_URL", prop("kliq.apiUrl", "http://10.0.2.2:3000/api"))
         buildConfigField("String", "WEB_URL", prop("kliq.webUrl", "http://localhost:5173"))
