@@ -92,9 +92,9 @@ O site inteiro (admin, página de agendamento, cancelamento e PDFs) funciona em 
 
 ## Deploy: migrações do banco
 
-Na Vercel, o build da API roda `npm run vercel-build` (`prisma migrate deploy && nest build`): as migrações pendentes são aplicadas no banco de produção **antes** do código novo entrar no ar. Se a migração falhar, o build falha e a versão anterior continua publicada.
+Na Vercel, o build da API roda `npm run vercel-build` (`backend/scripts/vercel-build.mjs`). No deploy de **produção**, as migrações pendentes são aplicadas no banco **antes** do código novo entrar no ar; se a migração falhar, o build falha e a versão anterior continua publicada. Nos deploys de **preview** (branches e PRs), as migrações são puladas: uma branch não aprovada nunca mexe no banco, e o preview compila mesmo sem `DATABASE_URL`.
 
-- A variável `DATABASE_URL` da API na Vercel precisa estar disponível no build (padrão da Vercel) e ser a URL **direta** do Neon (sem `-pooler` no host).
+- A variável `DATABASE_URL` da API na Vercel precisa estar no ambiente **Production**, disponível no build (padrão da Vercel), e ser a URL **direta** do Neon (sem `-pooler` no host).
 - Em *Project Settings → Build and Deployment*, o **Build Command** não pode estar sobrescrito (a Vercel só usa o `vercel-build` quando o campo está no padrão).
 - Para aplicar à mão: `cd backend` e `npm run migrate:neon` (usa `backend/.env.neon`).
 
