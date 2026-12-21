@@ -41,6 +41,7 @@ model Establishment {
   products      Product[]
   productSales  ProductSale[]
   payments      BillingPayment[]
+  seatPacks     SeatPack[]
   devices       DeviceToken[]
 }
 
@@ -50,8 +51,9 @@ model BillingPayment {
   establishmentId String
   establishment   Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
   stripeId        String        @unique
-  /// "payment" (avulso) | "subscription" (1ª cobrança da mensal no cartão) | "renewal"
+  /// "payment" (avulso) | "subscription" (1ª cobrança da mensal no cartão) | "renewal" | "seats" (vagas extras)
   kind            String
+  /// Plano pago; "seats" nas vagas extras
   plan            String
   period          String
   /// "pix" | "card" | "apple_pay" | "google_pay"
@@ -61,10 +63,27 @@ model BillingPayment {
   status          String        @default("pending")
   /// Até quando esta cobrança libera o acesso (preenchido ao pagar)
   periodEnd       DateTime?
+  /// Vagas extras: quantos profissionais a mais esta cobrança libera
+  seats           Int?
+  /// Vagas extras: o pacote criado (compra nova) ou renovado por esta cobrança
+  seatPackId      String?
   paidAt          DateTime?
   createdAt       DateTime      @default(now())
 
   @@index([establishmentId, createdAt])
+}
+
+/// Vagas extras na equipe, acima das incluídas no plano. Cada compra é um pacote; renovar estende o mesmo pacote.
+/// Vencido (passada a tolerância), o pacote deixa de contar e os profissionais além do limite saem do agendamento.
+model SeatPack {
+  id              String        @id @default(uuid())
+  establishmentId String
+  establishment   Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  quantity        Int
+  expiresAt       DateTime
+  createdAt       DateTime      @default(now())
+
+  @@index([establishmentId])
 }
 
 /// Produto vendido no estabelecimento (uso exclusivo do admin)

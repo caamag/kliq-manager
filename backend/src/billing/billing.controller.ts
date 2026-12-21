@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Req, UseGuards, type RawBodyRequest } from '@nestjs/common';
 import type { Request } from 'express';
 import { AllowProfessional, AuthGuard, EstablishmentId } from '../auth/auth.guard';
-import { CheckoutDto } from './billing.dto';
+import { CheckoutDto, SeatsCheckoutDto } from './billing.dto';
 import { BillingService } from './billing.service';
 
 @Controller('billing')
@@ -20,6 +20,13 @@ export class BillingController {
   @UseGuards(AuthGuard)
   checkout(@EstablishmentId() id: string, @Body() dto: CheckoutDto) {
     return this.billing.checkout(id, dto);
+  }
+
+  /** Vagas extras na equipe (avulso: 1 ou 12 meses) */
+  @Post('seats/checkout')
+  @UseGuards(AuthGuard)
+  checkoutSeats(@EstablishmentId() id: string, @Body() dto: SeatsCheckoutDto) {
+    return this.billing.checkoutSeats(id, dto);
   }
 
   @Post('payments/:paymentId/sync')

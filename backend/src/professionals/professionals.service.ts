@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import { Prisma } from '@prisma/client';
+import { bookableProfessionalIds, seatInfo } from '../billing/seats';
 import { PrismaService } from '../prisma/prisma.service';
 import { isValidDate, nowLocal, toHHMM, toMin } from '../common/time';
 import { ChangePasswordDto, MyProfileDto, ProfessionalDto, TimeOffDto } from './professionals.dto';
@@ -8,7 +9,6 @@ import { emailTaken, professionalPayload } from '../auth/auth.service';
 import { JwtService } from '@nestjs/jwt';
 import type { AuthUser } from '../auth/auth.guard';
 
-export const MAX_PROFESSIONALS = 5;
 
 /** Corrida entre dois cadastros com o mesmo e-mail: o índice único do banco barra o segundo */
 const uniqueEmail = (e: unknown): never => {
@@ -49,14 +49,22 @@ export class ProfessionalsService {
   ) {}
 
   async list(establishmentId: string) {
-    const list = await this.prisma.professional.findMany({ where: { establishmentId }, include, orderBy: { createdAt: 'asc' } });
-    return list.map(serialize);
+    const [list, bookable] = await Promise.all([
+      this.prisma.professional.findMany({ where: { establishmentId }, include, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
+      bookableProfessionalIds(this.prisma, establishmentId),
+    ]);
+    // bookable = false: sem vaga paga (vagas extras vencidas), fora do agendamento online
+    return list.map((p) => ({ ...serialize(p), bookable: !bookable || bookable.includes(p.id) }));
   }
 
   async create(establishmentId: string, dto: ProfessionalDto) {
-    const count = await this.prisma.professional.count({ where: { establishmentId } });
-    if (count >= MAX_PROFESSIONALS) {
-      throw new BadRequestException(`O limite é de ${MAX_PROFESSIONALS} profissionais por estabelecimento.`);
+    // Limite: os incluídos no plano mais as vagas extras ainda válidas
+    const [count, { limit }] = await Promise.all([
+      this.prisma.professional.count({ where: { establishmentId } }),
+      seatInfo(this.prisma, establishmentId),
+    ]);
+    if (count >= limit) {
+      throw new BadRequestException(`O limite é de ${limit} profissionais por estabelecimento.`);
     }
     if (!dto.password) throw new BadRequestException('Defina uma senha de acesso para o profissional.');
     await this.validate(establishmentId, dto);

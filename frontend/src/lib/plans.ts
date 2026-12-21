@@ -58,8 +58,22 @@ export const FEATURE_LABELS: { feature: Feature; label: string }[] = [
   { feature: 'resultados', label: 'Resultados e faturamento' },
 ]
 
+/* ---------- Vagas extras na equipe (mantenha igual a backend/src/billing/plans.ts) ---------- */
+
 export const INCLUDED_PROFESSIONALS = 5
-export const EXTRA_PROFESSIONAL_CENTS = 1499
+/** Cada profissional a mais, por mês */
+export const EXTRA_PROFESSIONAL_CENTS = 899
+export const SEAT_ANNUAL_DISCOUNT = 0.12
+/** Uma vaga por 12 meses, já com o desconto */
+export const SEAT_ANNUAL_CENTS = Math.round(EXTRA_PROFESSIONAL_CENTS * 12 * (1 - SEAT_ANNUAL_DISCOUNT))
+export const MAX_SEATS_PER_PURCHASE = 20
+
+/** Valor da compra de vagas: 1 mês ou 12 meses */
+export const seatChargeCents = (quantity: number, period: BillingPeriod) =>
+  quantity * (period === 'monthly' ? EXTRA_PROFESSIONAL_CENTS : SEAT_ANNUAL_CENTS)
+
+/** Quanto se economiza pagando as vagas por um ano */
+export const seatAnnualSavingsCents = (quantity: number) => quantity * (EXTRA_PROFESSIONAL_CENTS * 12 - SEAT_ANNUAL_CENTS)
 
 export const getPlan = (id: PlanId) => PLANS.find((p) => p.id === id)!
 

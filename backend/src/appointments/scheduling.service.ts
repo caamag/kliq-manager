@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { randomInt } from 'crypto';
+import { bookableProfessionalIds } from '../billing/seats';
 import { PrismaService } from '../prisma/prisma.service';
 import { SLOT_STEP_MIN, isValidDate, nowLocal, overlaps, toHHMM, toMin, weekdayOf } from '../common/time';
 
@@ -36,11 +37,14 @@ export class SchedulingService {
     const hour = await db.businessHour.findUnique({ where: { establishmentId_weekday: { establishmentId, weekday } } });
     if (!hour || !hour.isOpen) return [];
 
+    // Sem vaga paga (vagas extras vencidas), os últimos cadastrados não recebem agendamento
+    const bookable = await bookableProfessionalIds(db, establishmentId);
+    if (professionalId && bookable && !bookable.includes(professionalId)) return [];
     const pros = await db.professional.findMany({
       where: {
         establishmentId,
         active: true,
-        ...(professionalId ? { id: professionalId } : {}),
+        ...(professionalId ? { id: professionalId } : bookable ? { id: { in: bookable } } : {}),
         services: { some: { serviceId } },
         shifts: { some: { weekday } },
         // folga avulsa no dia tira o profissional da agenda

@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from 'react'
 import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BillingStatus } from '../../lib/billing'
-import { annualSavingsCents, chargeCents, getPlan, planAllows } from '../../lib/plans'
+import { annualSavingsCents, chargeCents, EXTRA_PROFESSIONAL_CENTS, getPlan, planAllows, SEAT_ANNUAL_CENTS, seatAnnualSavingsCents, seatChargeCents } from '../../lib/plans'
 import { authHandlers, mockApi, renderApp, status, type Call } from '../../test/utils'
 
 /* ---------- Stripe simulada: sem rede e sem iframes ---------- */
@@ -54,7 +54,10 @@ beforeEach(() => {
   stripeMock.submit.mockResolvedValue({})
 })
 
-const noPlan: BillingStatus = { enabled: true, plan: null, period: null, expiresAt: null, active: false, inGrace: false, autoRenew: false, subscription: false }
+const noPlan: BillingStatus = {
+  enabled: true, plan: null, period: null, expiresAt: null, active: false, inGrace: false, autoRenew: false, subscription: false,
+  seats: { included: 5, extra: 0, limit: 5, packs: [] },
+}
 const inDays = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString()
 const paidStatus = (over: Partial<BillingStatus> = {}): BillingStatus => ({ ...noPlan, plan: 'standard', period: 'annual', expiresAt: inDays(365), active: true, ...over })
 
@@ -323,5 +326,99 @@ describe('Bloqueio por plano (VITE_BILLING_ENFORCED)', () => {
     renderApp('/admin/resultados')
     expect(await screen.findByRole('heading', { name: 'Escolha o seu plano' })).toBeInTheDocument()
     await waitFor(() => expect(screen.getAllByLabelText('Disponível em outro plano').length).toBeGreaterThan(0))
+  })
+})
+
+describe('Vagas extras na equipe', () => {
+  const withSeats = (extra: number, packs: BillingStatus['seats']['packs']): BillingStatus => ({ ...noPlan, seats: { included: 5, extra, limit: 5 + extra, packs } })
+
+  it('preços: R$ 8,99 por mês ou 12% a menos no ano', () => {
+    expect(EXTRA_PROFESSIONAL_CENTS).toBe(899)
+    expect(SEAT_ANNUAL_CENTS).toBe(9493)
+    expect(seatChargeCents(3, 'annual')).toBe(28479)
+    expect(seatAnnualSavingsCents(3)).toBe(3 * (10788 - 9493))
+  })
+
+  it('pela Assinatura: escolhe quantidade e período e paga com Pix', async () => {
+    let paid = false
+    const { calls } = billingApi({
+      extra: [
+        {
+          method: 'POST',
+          path: '/billing/seats/checkout',
+          reply: () => ({ id: 'pay-s1', status: 'pending', pix: { copyPaste: 'pix-vagas', imageUrl: null, expiresAt: inDays(1), testUrl: null } }),
+        },
+      ],
+      sync: () => {
+        paid = true
+        return { id: 'pay-s1', status: 'paid', billing: withSeats(3, [{ id: 'pack-1', quantity: 3, expiresAt: inDays(365), active: true, inGrace: false }]) }
+      },
+    })
+    const { user } = renderApp('/admin/assinatura')
+    const card = await screen.findByRole('region', { name: 'Sua equipe' })
+    expect(within(card).getByText('Sua equipe: até 5 profissionais')).toBeInTheDocument()
+    expect(within(card).getByText(/Cada profissional a mais custa R\$\s?8,99 por mês/)).toBeInTheDocument()
+    await user.click(within(card).getByRole('link', { name: /Aumentar minha equipe/ }))
+
+    expect(await screen.findByRole('heading', { name: 'Aumente sua equipe' })).toBeInTheDocument()
+    const less = screen.getByRole('button', { name: 'Menos um' })
+    expect(less).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Mais um' }))
+    await user.click(screen.getByRole('button', { name: 'Mais um' }))
+    expect(screen.getByText('3 profissionais extras')).toBeInTheDocument()
+    expect(screen.getByText(/R\$\s?26,97/)).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: /1 ano/ }))
+    expect(screen.getByText('Desconto de 12%')).toBeInTheDocument()
+    expect(screen.getByText(/R\$\s?284,79/)).toBeInTheDocument()
+    expect(screen.getByText('até 8')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Continuar para o pagamento/ }))
+
+    expect(await screen.findByRole('heading', { name: 'Forma de pagamento' })).toBeInTheDocument()
+    expect(screen.getByText(/As vagas são liberadas assim que o pagamento for confirmado/)).toBeInTheDocument()
+    expect(screen.queryByText(/um novo Pix é gerado a cada mês/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Gerar Pix de R\$\s?284,79/ }))
+    expect(await screen.findByText('pix-vagas')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Já paguei/ }))
+
+    expect(await screen.findByRole('heading', { name: 'Equipe aumentada' })).toBeInTheDocument()
+    expect(paid).toBe(true)
+    expect(screen.getByText(/3 vagas extras pagas com Pix\. Agora sua equipe comporta até 8 profissionais\./)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Adicionar profissional/ })).toHaveAttribute('href', '/admin/equipe')
+    expect(calls.find((c) => c.path === '/billing/seats/checkout')?.body).toEqual({ quantity: 3, period: 'annual', method: 'pix' })
+  })
+
+  it('renova um pacote vencido no cartão, com a mesma quantidade', async () => {
+    const pack = { id: 'pack-9', quantity: 2, expiresAt: inDays(-1), active: true, inGrace: true }
+    const { calls } = billingApi({
+      billing: withSeats(2, [pack, { id: 'pack-8', quantity: 1, expiresAt: inDays(-30), active: false, inGrace: false }]),
+      extra: [{ method: 'POST', path: '/billing/seats/checkout', reply: () => ({ id: 'pay-s2', status: 'paid' }) }],
+      sync: () => ({ id: 'pay-s2', status: 'paid', billing: withSeats(2, [{ ...pack, expiresAt: inDays(30), inGrace: false }]) }),
+    })
+    const { user } = renderApp('/admin/assinatura')
+    const card = await screen.findByRole('region', { name: 'Sua equipe' })
+    expect(within(card).getByText(/5 incluídos no plano \+ 2 vaga\(s\) extra\(s\)/)).toBeInTheDocument()
+    expect(within(card).getByText(/Renove para não perder as vagas/)).toBeInTheDocument()
+    expect(within(card).getByText(/saíram do agendamento/)).toBeInTheDocument()
+    await user.click(within(card).getAllByRole('link', { name: /Renovar/ })[0])
+
+    expect(await screen.findByRole('heading', { name: 'Renovar vagas extras' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mais um' })).not.toBeInTheDocument()
+    expect(screen.getByText('Vagas deste pacote')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Continuar para o pagamento/ }))
+    await user.click(await screen.findByRole('radio', { name: /Cartão de crédito/ }))
+    expect(screen.getByText(/Cobrança única de R\$\s?17,98, válida por 1 mês/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Pagar R\$\s?17,98/ }))
+
+    expect(await screen.findByRole('heading', { name: 'Vagas renovadas' })).toBeInTheDocument()
+    expect(calls.find((c) => c.path === '/billing/seats/checkout')?.body).toEqual({ packId: 'pack-9', period: 'monthly', method: 'card', paymentMethodId: 'pm_teste_1' })
+  })
+
+  it('volta da forma de pagamento para a escolha', async () => {
+    billingApi()
+    const { user } = renderApp('/admin/assinatura/equipe')
+    await user.click(await screen.findByRole('button', { name: /Continuar para o pagamento/ }))
+    await user.click(await screen.findByRole('button', { name: /Mudar quantidade ou período/ }))
+    expect(await screen.findByRole('heading', { name: 'Aumente sua equipe' })).toBeInTheDocument()
+    expect(screen.getByText('1 profissional extra')).toBeInTheDocument()
   })
 })

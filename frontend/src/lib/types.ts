@@ -31,6 +31,8 @@ export type Professional = {
   hasAccess: boolean
   serviceIds: string[]
   shifts: Shift[]
+  /** false: está além das vagas pagas (vagas extras vencidas) e saiu do agendamento online */
+  bookable?: boolean
 }
 
 /** Quem está logado */

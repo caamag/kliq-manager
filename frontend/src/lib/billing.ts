@@ -10,6 +10,19 @@ import type { BillingPeriod, PaymentMethod, PlanId } from './plans'
  * - Se o banco pedir confirmação (3D Secure), a tela abre a etapa da Stripe e depois sincroniza.
  */
 
+/** Pacote de vagas extras na equipe (cada compra é um; renovar estende o mesmo) */
+export type SeatPack = {
+  id: string
+  quantity: number
+  expiresAt: string
+  /** Pago, ou vencido há menos dias que a tolerância */
+  active: boolean
+  inGrace: boolean
+}
+
+/** Vagas da equipe: as incluídas no plano mais as extras válidas */
+export type SeatInfo = { included: number; extra: number; limit: number; packs: SeatPack[] }
+
 export type BillingStatus = {
   /** Pagamentos ligados no servidor (STRIPE_SECRET_KEY configurada) */
   enabled: boolean
@@ -22,6 +35,7 @@ export type BillingStatus = {
   autoRenew: boolean
   /** Tem assinatura recorrente no cartão (dá para religar a renovação) */
   subscription: boolean
+  seats: SeatInfo
 }
 
 export type CheckoutRequest = { plan: PlanId; period: BillingPeriod; method: PaymentMethod; paymentMethodId?: string }
@@ -33,6 +47,11 @@ export type CheckoutResult =
   | { id: string; status: 'requires_action'; clientSecret: string }
 
 export type SyncResult = { id: string; status: 'pending' | 'paid' | 'failed'; billing: BillingStatus }
+
+/** Vagas extras: compra nova (quantity) ou renovação de um pacote (packId), por 1 ou 12 meses */
+export type SeatsCheckoutRequest = { quantity?: number; packId?: string; period: BillingPeriod; method: PaymentMethod; paymentMethodId?: string }
+
+export const checkoutSeats = (req: SeatsCheckoutRequest) => api<CheckoutResult>('/billing/seats/checkout', { method: 'POST', json: req })
 
 export const checkout = (req: CheckoutRequest) => api<CheckoutResult>('/billing/checkout', { method: 'POST', json: req })
 

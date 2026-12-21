@@ -3,9 +3,16 @@ import { describe, expect, it, vi } from 'vitest'
 import { addDays, weekdayOf } from '../../lib/format'
 import { authHandlers, confirmDialog, mockApi, professionals, renderApp, services, status, today, wideScreen } from '../../test/utils'
 
-function mockTeam(over: { pros?: unknown[]; svcs?: unknown[]; putPro?: () => unknown; timeOff?: unknown[]; addOff?: (c: { body: unknown }) => unknown } = {}) {
+function mockTeam(over: { pros?: unknown[]; svcs?: unknown[]; putPro?: () => unknown; timeOff?: unknown[]; addOff?: (c: { body: unknown }) => unknown; limit?: number } = {}) {
   return mockApi([
     ...authHandlers,
+    {
+      path: '/billing/status',
+      reply: () => ({
+        enabled: true, plan: null, period: null, expiresAt: null, active: false, inGrace: false, autoRenew: false, subscription: false,
+        seats: { included: 5, extra: (over.limit ?? 5) - 5, limit: over.limit ?? 5, packs: [] },
+      }),
+    },
     { path: '/professionals/time-off', reply: () => over.timeOff ?? [] },
     { method: 'POST', path: '/professionals/time-off', reply: over.addOff ?? ((c) => ({ id: 'off-new', ...(c.body as object) })) },
     { method: 'DELETE', path: /^\/professionals\/time-off\//, reply: () => ({ deleted: true }) },
@@ -212,5 +219,40 @@ describe('Equipe e serviços no desktop', () => {
     expect(screen.getAllByRole('table').length).toBeGreaterThanOrEqual(2)
     await user.click(screen.getByRole('button', { name: 'Diego Santos não faz Barba' }))
     await waitFor(() => expect(calls.some((c) => c.method === 'PUT' && c.path === '/professionals/pro-2')).toBe(true))
+  })
+
+  it('no limite da equipe, o botão abre o aviso e leva para aumentar o time', async () => {
+    const five = Array.from({ length: 5 }, (_, i) => ({ ...professionals[0], id: `pro-${i}`, name: `Pessoa ${i + 1}`, email: `p${i}@x.com` }))
+    const { calls } = mockTeam({ pros: five })
+    const { user } = renderApp('/admin/equipe')
+    expect((await screen.findAllByText('Pessoa 5')).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/Vaga \d de 5/)).not.toBeInTheDocument()
+
+    const add = screen.getByRole('button', { name: /^Adicionar profissional/ })
+    expect(add).toBeEnabled()
+    await user.click(add)
+    let dialog = within(await screen.findByRole('dialog', { name: 'Sua equipe está completa' }))
+    expect(dialog.getByText('Você atingiu o limite de 5 profissionais.')).toBeInTheDocument()
+    expect(dialog.getByText(/R\$\s?8,99 por mês/)).toBeInTheDocument()
+    await user.click(dialog.getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/professionals')).toBe(false)
+
+    // Atalho na lista também abre o aviso
+    await user.click(screen.getByRole('button', { name: /Aumentar minha equipe/ }))
+    dialog = within(await screen.findByRole('dialog', { name: 'Sua equipe está completa' }))
+    await user.click(dialog.getByRole('button', { name: /Aumentar time/ }))
+    expect(await screen.findByRole('heading', { name: 'Aumente sua equipe' })).toBeInTheDocument()
+  })
+
+  it('com vagas extras pagas, o limite sobe; sem vaga, o profissional sai do agendamento', async () => {
+    const pros = [...professionals, { ...professionals[0], id: 'pro-9', name: 'Sem Vaga', email: 'sv@x.com', bookable: false }]
+    mockTeam({ pros, limit: 7 })
+    const { user } = renderApp('/admin/equipe')
+    expect((await screen.findAllByText('Sem Vaga')).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Vaga \d de 7/)).toHaveLength(4)
+    expect(screen.getByText('Fora do agendamento')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Adicionar profissional/ }))
+    expect(await screen.findByRole('dialog', { name: 'Novo profissional' })).toBeInTheDocument()
   })
 })

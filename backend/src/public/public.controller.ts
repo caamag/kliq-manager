@@ -5,6 +5,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AppointmentCodeDto, BookingDto, SlotsQueryDto } from '../appointments/appointments.dto';
+import { bookableProfessionalIds } from '../billing/seats';
 import { BOOKING_WINDOW_DAYS, SchedulingService } from '../appointments/scheduling.service';
 import { serializeHour } from '../establishment/establishment.service';
 import { nowLocal, toHHMM, toMin } from '../common/time';
@@ -76,6 +77,8 @@ export class PublicController {
       },
     });
     if (!est) throw new NotFoundException('Estabelecimento não encontrado.');
+    const bookable = await bookableProfessionalIds(this.prisma, est.id);
+    const professionals = bookable ? est.professionals.filter((p) => bookable.includes(p.id)) : est.professionals;
     return {
       name: est.name,
       slug: est.slug,
@@ -91,7 +94,7 @@ export class PublicController {
         durationMin: s.durationMin,
         priceCents: s.priceCents,
       })),
-      professionals: est.professionals.map((p) => ({
+      professionals: professionals.map((p) => ({
         id: p.id,
         name: p.name,
         serviceIds: p.services.map((s) => s.serviceId),
