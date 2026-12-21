@@ -36,7 +36,10 @@ describe('Assinatura do Kliq (Stripe)', () => {
 
   it('conta nova começa sem plano', async () => {
     const acc = await registerAccount(app);
-    expect(await status(acc)).toEqual({ enabled: true, plan: null, period: null, expiresAt: null, active: false, inGrace: false, autoRenew: false, subscription: false });
+    expect(await status(acc)).toEqual({
+      enabled: true, plan: null, period: null, expiresAt: null, active: false, inGrace: false, autoRenew: false, subscription: false,
+      seats: { included: 5, extra: 0, limit: 5, packs: [] },
+    });
   });
 
   it('Pix: gera o QR, fica pendente e ativa o plano quando o pagamento cai', async () => {

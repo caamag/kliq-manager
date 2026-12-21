@@ -450,7 +450,7 @@ private fun PendingNotice() {
     Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SmallSpinner(Kliq.Floresta, 28.dp)
         Text(t("Pagamento em processamento"), fontWeight = FontWeight.SemiBold)
-        Muted(t("O banco ainda está confirmando. A assinatura é ativada assim que o pagamento for aprovado."), align = TextAlign.Center)
+        Muted(t("O banco ainda está confirmando.") + " " + t("A assinatura é ativada assim que o pagamento for confirmado."), align = TextAlign.Center)
     }
 }
 
@@ -520,7 +520,7 @@ private fun PixForm(plan: Plan, period: String, onDone: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (expired) AlertBox(t("Este Pix expirou ou não foi aprovado. Gere um novo código."))
             else Muted(
-                t("Ao gerar o Pix, você recebe um QR code e um código copia e cola. A assinatura é ativada assim que o pagamento for confirmado.") +
+                t("Ao gerar o Pix, você recebe um QR code e um código copia e cola.") + " " + t("A assinatura é ativada assim que o pagamento for confirmado.") +
                     if (period == "monthly") " " + t("No plano mensal, um novo Pix é gerado a cada mês.") else "",
             )
             if (error.isNotEmpty()) AlertBox(error)

@@ -225,7 +225,7 @@ fun TeamScreen() {
         PageHeader(
             eyebrow = t("Equipe e serviços"),
             title = t("O que você oferece e quem faz"),
-            description = t("Catálogo de serviços, profissionais (até 5) e quem atende cada serviço, tudo numa tela."),
+            description = t("Catálogo de serviços, profissionais e quem atende cada serviço, tudo numa tela."),
             actions = {
                 SecondaryButton(t("Novo serviço"), { editing = Editing.Svc(null) }, icon = Icons.Filled.Add)
                 PrimaryButton(t("Adicionar profissional"), { editing = Editing.Pro(null) }, icon = Icons.Filled.PersonAdd, enabled = pros.size < MAX_PROS)

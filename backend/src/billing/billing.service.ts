@@ -7,14 +7,17 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import type { BillingPayment } from '@prisma/client';
+import type { BillingPayment, Prisma } from '@prisma/client';
 import type Stripe from 'stripe';
 import { PrismaService } from '../prisma/prisma.service';
-import type { CheckoutDto } from './billing.dto';
-import { addMonths, chargeCents, monthsOf, planName, type BillingPeriod, type PlanId } from './plans';
+import type { CheckoutDto, SeatsCheckoutDto } from './billing.dto';
+import { addMonths, chargeCents, graceDays, monthsOf, planName, seatChargeCents, type BillingPeriod, type PaymentMethod, type PlanId } from './plans';
+import { seatInfo } from './seats';
 import { STRIPE } from './stripe.provider';
 
 const DAY_MS = 86_400_000;
+/** Cobranças avulsas (PaymentIntent): o plano pago de uma vez e as vagas extras */
+const ONE_OFF = new Set(['payment', 'seats']);
 const DECLINED = 'O pagamento foi recusado. Confira os dados ou use outro cartão.';
 const FAILED = 'Não foi possível processar o pagamento. Tente novamente.';
 
@@ -47,11 +50,6 @@ export class BillingService {
     return this.stripe;
   }
 
-  private graceDays() {
-    const n = Number(process.env.BILLING_GRACE_DAYS ?? 3);
-    return Number.isFinite(n) && n >= 0 ? n : 3;
-  }
-
   private returnUrl() {
     const app = process.env.APP_URL ?? (process.env.CORS_ORIGIN ?? 'http://localhost:5173').split(',')[0];
     return `${app.replace(/\/$/, '')}/admin/assinatura`;
@@ -64,7 +62,7 @@ export class BillingService {
     });
     const now = Date.now();
     const expires = est.planExpiresAt?.getTime();
-    const active = !!est.plan && expires !== undefined && now < expires + this.graceDays() * DAY_MS;
+    const active = !!est.plan && expires !== undefined && now < expires + graceDays() * DAY_MS;
     return {
       enabled: !!this.stripe,
       plan: est.plan as PlanId | null,
@@ -76,6 +74,8 @@ export class BillingService {
       autoRenew: est.autoRenew,
       /** Tem assinatura recorrente no cartão (dá para religar a renovação) */
       subscription: !!est.stripeSubscriptionId,
+      /** Vagas da equipe: incluídas + extras válidas, e os pacotes comprados */
+      seats: await seatInfo(this.prisma, establishmentId),
     };
   }
 
@@ -86,19 +86,60 @@ export class BillingService {
     const metadata = { establishmentId, plan: dto.plan, period: dto.period, method: dto.method };
     const description = `Kliq ${planName(dto.plan)} (${dto.period === 'monthly' ? 'mensal' : 'anual'})`;
 
-    if (dto.method === 'pix') {
+    if (dto.method !== 'pix' && dto.period === 'monthly') {
+      return this.subscribe(stripe, establishmentId, customer, dto.paymentMethodId!, dto, amount, description);
+    }
+    return this.chargeOnce(stripe, {
+      customer, amount, description, metadata, method: dto.method, paymentMethodId: dto.paymentMethodId,
+      record: (stripeId) => this.record(establishmentId, stripeId, 'payment', dto, amount),
+    });
+  }
+
+  /**
+   * Vagas extras na equipe: cobrança avulsa (Pix ou cartão) de 1 ou 12 meses.
+   * Sem packId, cria um pacote novo com `quantity` vagas; com packId, renova o pacote (mesma quantidade).
+   */
+  async checkoutSeats(establishmentId: string, dto: SeatsCheckoutDto): Promise<CheckoutResult> {
+    const stripe = this.requireStripe();
+    let quantity = dto.quantity!;
+    if (dto.packId) {
+      const pack = await this.prisma.seatPack.findFirst({ where: { id: dto.packId, establishmentId } });
+      if (!pack) throw new NotFoundException('Pacote não encontrado.');
+      quantity = pack.quantity;
+    }
+    const customer = await this.ensureCustomer(establishmentId);
+    const amount = seatChargeCents(quantity, dto.period);
+    const months = monthsOf(dto.period);
+    const description = `Kliq: ${quantity} ${quantity === 1 ? 'profissional extra' : 'profissionais extras'} (${months === 1 ? '1 mês' : '12 meses'})`;
+    const metadata = { establishmentId, kind: 'seats', seats: String(quantity), period: dto.period, method: dto.method, ...(dto.packId ? { packId: dto.packId } : {}) };
+    return this.chargeOnce(stripe, {
+      customer, amount, description, metadata, method: dto.method, paymentMethodId: dto.paymentMethodId,
+      record: (stripeId) => this.prisma.billingPayment.create({
+        data: {
+          establishmentId, stripeId, kind: 'seats', plan: 'seats', period: dto.period, method: dto.method,
+          amountCents: amount, seats: quantity, seatPackId: dto.packId ?? null,
+        },
+      }),
+    });
+  }
+
+  /** Cobrança avulsa: Pix (devolve o QR) ou cartão (paga na hora, ou pede o 3D Secure) */
+  private async chargeOnce(stripe: Stripe, c: {
+    customer: string; amount: number; description: string; metadata: Record<string, string>;
+    method: PaymentMethod; paymentMethodId?: string; record: (stripeId: string) => Promise<BillingPayment>;
+  }): Promise<CheckoutResult> {
+    const base = { amount: c.amount, currency: 'brl', customer: c.customer, description: c.description, metadata: c.metadata, confirm: true, return_url: this.returnUrl() };
+
+    if (c.method === 'pix') {
       let pi: Stripe.PaymentIntent;
       try {
-        pi = await stripe.paymentIntents.create({
-          amount, currency: 'brl', customer, description, metadata,
-          payment_method_data: { type: 'pix' }, confirm: true, return_url: this.returnUrl(),
-        });
+        pi = await stripe.paymentIntents.create({ ...base, payment_method_data: { type: 'pix' } });
       } catch (e) {
         throw this.declined(e);
       }
       const qr = pi.next_action?.pix_display_qr_code;
       if (!qr?.data) throw new BadGatewayException('Não foi possível gerar o Pix. Tente novamente.');
-      const payment = await this.record(establishmentId, pi.id, 'payment', dto, amount);
+      const payment = await c.record(pi.id);
       return {
         id: payment.id,
         status: 'pending',
@@ -112,19 +153,13 @@ export class BillingService {
       };
     }
 
-    const paymentMethod = dto.paymentMethodId!;
-    if (dto.period === 'monthly') return this.subscribe(stripe, establishmentId, customer, paymentMethod, dto, amount, description);
-
     let pi: Stripe.PaymentIntent;
     try {
-      pi = await stripe.paymentIntents.create({
-        amount, currency: 'brl', customer, description, metadata,
-        payment_method: paymentMethod, confirm: true, return_url: this.returnUrl(),
-      });
+      pi = await stripe.paymentIntents.create({ ...base, payment_method: c.paymentMethodId! });
     } catch (e) {
       throw this.declined(e);
     }
-    const payment = await this.record(establishmentId, pi.id, 'payment', dto, amount);
+    const payment = await c.record(pi.id);
     if (pi.status === 'succeeded') {
       await this.markPaid(payment.id);
       return { id: payment.id, status: 'paid' };
@@ -220,13 +255,13 @@ export class BillingService {
     switch (event.type) {
       case 'payment_intent.succeeded': {
         const payment = await this.findPayment(event.data.object.id);
-        if (payment?.kind === 'payment') await this.markPaid(payment.id);
+        if (payment && ONE_OFF.has(payment.kind)) await this.markPaid(payment.id);
         break;
       }
       case 'payment_intent.payment_failed':
       case 'payment_intent.canceled': {
         const payment = await this.findPayment(event.data.object.id);
-        if (payment?.kind === 'payment') await this.markFailed(payment.id);
+        if (payment && ONE_OFF.has(payment.kind)) await this.markFailed(payment.id);
         break;
       }
       case 'invoice.paid':
@@ -291,6 +326,10 @@ export class BillingService {
       const claimed = await tx.billingPayment.updateMany({ where: { id: paymentId, status: { not: 'paid' } }, data: { status: 'paid', paidAt: new Date() } });
       if (!claimed.count) return null;
       const payment = await tx.billingPayment.findUniqueOrThrow({ where: { id: paymentId } });
+      if (payment.kind === 'seats') {
+        await this.grantSeats(tx, payment);
+        return null;
+      }
       const est = await tx.establishment.findUniqueOrThrow({
         where: { id: payment.establishmentId },
         select: { plan: true, planExpiresAt: true, stripeSubscriptionId: true },
@@ -315,6 +354,23 @@ export class BillingService {
     if (replaced && this.stripe) {
       await this.stripe.subscriptions.cancel(replaced).catch((e) => this.log.warn(`Falha ao cancelar ${replaced}: ${e.message}`));
     }
+  }
+
+  /** Vagas pagas: renovação soma ao vencimento atual (se ainda não passou); compra nova cria o pacote */
+  private async grantSeats(tx: Prisma.TransactionClient, payment: BillingPayment) {
+    const now = new Date();
+    const months = monthsOf(payment.period as BillingPeriod);
+    const pack = payment.seatPackId ? await tx.seatPack.findUnique({ where: { id: payment.seatPackId } }) : null;
+    let end: Date;
+    if (pack) {
+      end = addMonths(pack.expiresAt > now ? pack.expiresAt : now, months);
+      await tx.seatPack.update({ where: { id: pack.id }, data: { expiresAt: end } });
+    } else {
+      end = addMonths(now, months);
+      const created = await tx.seatPack.create({ data: { establishmentId: payment.establishmentId, quantity: payment.seats ?? 1, expiresAt: end } });
+      await tx.billingPayment.update({ where: { id: payment.id }, data: { seatPackId: created.id } });
+    }
+    await tx.billingPayment.update({ where: { id: payment.id }, data: { periodEnd: end } });
   }
 
   private markFailed(paymentId: string) {

@@ -12,6 +12,7 @@ import Hours from './pages/admin/Hours'
 import Settings from './pages/admin/Settings'
 import Profile from './pages/admin/Profile'
 import Subscription from './pages/admin/Subscription'
+import TeamSeats from './pages/admin/TeamSeats'
 import { useAuth } from './lib/auth'
 import { useEntitlements, type Feature } from './lib/plans'
 import type { ReactNode } from 'react'
@@ -38,6 +39,7 @@ export default function App() {
         <Route path="estabelecimento" element={<Plan feature="estabelecimento"><Settings /></Plan>} />
         <Route path="perfil" element={<ProfessionalOnly><Profile /></ProfessionalOnly>} />
         <Route path="assinatura" element={<AdminOnly><Subscription /></AdminOnly>} />
+        <Route path="assinatura/equipe" element={<AdminOnly><TeamSeats /></AdminOnly>} />
       </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>

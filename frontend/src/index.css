@@ -8,7 +8,8 @@
   h1, h2, h3 { @apply font-display; }
   ::selection { background: #B2E32A; color: #031C04; }
   :focus-visible { outline: 2px solid #4E9A3A; outline-offset: 2px; }
-  body.intro-lock { overflow: hidden; }
+  /* Abertura da marca: nada rola por trás da animação */
+  html.intro-lock, body.intro-lock { overflow: hidden; overscroll-behavior: none; }
 }
 
 @layer components {

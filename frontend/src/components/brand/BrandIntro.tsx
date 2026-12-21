@@ -37,25 +37,61 @@ type Props = {
   onDone: () => void
 }
 
+/** Teclas que rolam a página */
+const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '])
+
+/**
+ * Trava a rolagem durante a abertura: leva ao topo, desliga a restauração de rolagem do navegador
+ * e bloqueia roda do mouse, toque e teclado (o overflow sozinho não segura o toque no iOS).
+ * Devolve a função que destrava; pode ser chamada mais de uma vez.
+ */
+function lockScroll() {
+  const html = document.documentElement
+  const history = window.history
+  const restoration = history.scrollRestoration
+  if (restoration) history.scrollRestoration = 'manual'
+  window.scrollTo(0, 0)
+  html.classList.add('intro-lock')
+  document.body.classList.add('intro-lock')
+  const block = (e: Event) => e.preventDefault()
+  const blockKeys = (e: KeyboardEvent) => { if (SCROLL_KEYS.has(e.key)) e.preventDefault() }
+  window.addEventListener('wheel', block, { passive: false })
+  window.addEventListener('touchmove', block, { passive: false })
+  window.addEventListener('keydown', blockKeys)
+  let locked = true
+  return () => {
+    if (!locked) return
+    locked = false
+    html.classList.remove('intro-lock')
+    document.body.classList.remove('intro-lock')
+    window.removeEventListener('wheel', block)
+    window.removeEventListener('touchmove', block)
+    window.removeEventListener('keydown', blockKeys)
+    if (restoration) history.scrollRestoration = restoration
+  }
+}
+
 export default function BrandIntro({ product, tagline: taglineProp, onReveal, onDone }: Props) {
   const { t } = useI18n()
   const tagline = taglineProp ?? t('Aqui, todas as suas peças se encaixam.')
   const [out, setOut] = useState(false)
 
   useEffect(() => {
-    document.body.classList.add('intro-lock')
+    const unlock = lockScroll()
     const t1 = setTimeout(() => {
+      // A página aparece sempre do topo, mesmo que o navegador tenha guardado a rolagem anterior
+      window.scrollTo(0, 0)
       setOut(true)
       onReveal?.()
     }, BRAND_INTRO_HOLD)
     const t2 = setTimeout(() => {
-      document.body.classList.remove('intro-lock')
+      unlock()
       onDone()
     }, BRAND_INTRO_HOLD + CURTAIN_MS)
     return () => {
       clearTimeout(t1)
       clearTimeout(t2)
-      document.body.classList.remove('intro-lock')
+      unlock()
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 

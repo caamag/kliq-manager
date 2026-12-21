@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CalendarOff, Check, Clock, Pencil, Plus, Scissors, Trash2, UserPlus, Users, Wallet, X } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { ArrowRight, CalendarOff, Check, Clock, Pencil, Plus, Scissors, Trash2, UserPlus, Users, Wallet, X } from 'lucide-react'
 import { api } from '../../lib/api'
+import { useBillingStatus } from '../../lib/billing'
+import { EXTRA_PROFESSIONAL_CENTS, INCLUDED_PROFESSIONALS } from '../../lib/plans'
 import type { Professional, Service, TimeOff } from '../../lib/types'
 import { weekdayShort, addDays, brl, dayParts, duration, longDate, todayLocal, weekdayOf } from '../../lib/format'
 import { Alert, Avatar, Modal, PageHeader, Spinner, useConfirm, useMediaQuery } from '../../components/ui'
@@ -8,7 +11,6 @@ import ServiceForm from '../../components/forms/ServiceForm'
 import { useI18n } from '../../lib/i18n'
 import ProfessionalForm, { WEEK_ORDER } from '../../components/forms/ProfessionalForm'
 
-const MAX_PROS = 5
 // Tons claros da paleta para os ícones dos serviços (seguem a ordem do catálogo)
 const TINTS = ['bg-[#F3F9DC] text-floresta', 'bg-[#E6F2D3] text-floresta', 'bg-[#E4EBEA] text-ardosia', 'bg-broto text-folha-simbolo']
 
@@ -22,7 +24,14 @@ export default function Team() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [confirmDialog, ask] = useConfirm()
+  const [limitOpen, setLimitOpen] = useState(false)
   const { t, tr } = useI18n()
+  const navigate = useNavigate()
+  // Limite da equipe: os incluídos no plano mais as vagas extras pagas
+  const billing = useBillingStatus()
+  const maxPros = billing?.seats?.limit ?? INCLUDED_PROFESSIONALS
+  /** Novo profissional: no limite, explica e oferece aumentar a equipe */
+  const addPro = () => (pros.length >= maxPros ? setLimitOpen(true) : setEditing({ kind: 'pro', item: null }))
 
   const load = () =>
     Promise.all([api<Service[]>('/services'), api<Professional[]>('/professionals'), api<TimeOff[]>('/professionals/time-off')])
@@ -104,13 +113,13 @@ export default function Team() {
       <PageHeader
         eyebrow={t('Equipe e serviços')}
         title={t('O que você oferece e quem faz')}
-        description={t('Catálogo de serviços, profissionais (até 5) e quem atende cada serviço, tudo numa tela.')}
+        description={t('Catálogo de serviços, profissionais e quem atende cada serviço, tudo numa tela.')}
         actions={
           <>
             <button type="button" className="btn-secondary" onClick={() => setEditing({ kind: 'service', item: null })}>
               <Plus size={16} /> {t('Novo serviço')}
             </button>
-            <button type="button" className="btn-primary" disabled={pros.length >= MAX_PROS} onClick={() => setEditing({ kind: 'pro', item: null })}>
+            <button type="button" className="btn-primary" onClick={addPro}>
               {t('Adicionar profissional')} <span className="btn-dot"><UserPlus size={16} /></span>
             </button>
           </>
@@ -142,7 +151,7 @@ export default function Team() {
               <span className="tile-icon bg-ardosia text-white"><Users size={18} /></span>
               <span className="text-sm font-medium text-ardosia">{t('Profissionais')}</span>
               <span className="tile-value">
-                {pros.length}<span className="font-sans text-base font-normal text-ardosia"> {t('de {total}', { total: MAX_PROS })}</span>
+                {pros.length}<span className="font-sans text-base font-normal text-ardosia"> {t('de {total}', { total: maxPros })}</span>
               </span>
               <span className="text-xs text-ardosia">{t('{n} na escala hoje', { n: pros.filter((p) => p.shifts.some((s) => s.weekday === today)).length })}</span>
             </div>
@@ -208,7 +217,7 @@ export default function Team() {
             <section className="card flex min-w-0 flex-col p-5 sm:p-6">
               <header className="mb-2 flex items-center justify-between gap-3">
                 <h2 className="flex items-center gap-2 text-lg font-semibold"><Users size={18} className="text-floresta" /> {t('Profissionais')}</h2>
-                <span className="text-sm text-ardosia">{t('{n} de {total}', { n: pros.length, total: MAX_PROS })}</span>
+                <span className="text-sm text-ardosia">{t('{n} de {total}', { n: pros.length, total: maxPros })}</span>
               </header>
               <ul className="stagger flex flex-col divide-y divide-borda">
                 {pros.map((p) => {
@@ -219,6 +228,11 @@ export default function Team() {
                       <div className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate font-semibold">{p.name}</span>
                         <span className="flex min-w-0 items-center gap-1.5 text-sm text-ardosia">
+                          {p.bookable === false && (
+                            <span className="shrink-0 rounded-full bg-red-50 px-2 py-px text-[11px] font-semibold text-red-800" title={t('Sem vaga paga: não aparece para o cliente agendar. Renove as vagas extras na Assinatura.')}>
+                              {t('Fora do agendamento')}
+                            </span>
+                          )}
                           {!p.hasAccess && <span className="shrink-0 rounded-full bg-amber-100 px-2 py-px text-[11px] font-semibold text-amber-900">{t('Sem acesso')}</span>}
                           <span className="truncate">{t('{n} serviço(s)', { n: p.serviceIds.length })}{p.phone ? ` · ${p.phone}` : ''}</span>
                         </span>
@@ -235,14 +249,25 @@ export default function Team() {
                     </li>
                   )
                 })}
-                {Array.from({ length: MAX_PROS - pros.length }, (_, i) => (
+                {pros.length >= maxPros && (
+                  <li className="py-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setLimitOpen(true)}
+                      className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-dashed border-[#B9CBB3] text-sm font-medium text-ardosia transition hover:border-floresta hover:text-floresta"
+                    >
+                      <UserPlus size={16} className="text-floresta" /> {t('Aumentar minha equipe')}
+                    </button>
+                  </li>
+                )}
+                {Array.from({ length: Math.max(0, maxPros - pros.length) }, (_, i) => (
                   <li key={`vaga-${i}`} className="py-2.5">
                     <button
                       type="button"
                       onClick={() => setEditing({ kind: 'pro', item: null })}
                       className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-dashed border-[#B9CBB3] text-sm font-medium text-ardosia transition hover:border-floresta hover:text-floresta"
                     >
-                      <Plus size={16} className="text-floresta" /> {t('Vaga {n} de {total}', { n: pros.length + i + 1, total: MAX_PROS })}
+                      <Plus size={16} className="text-floresta" /> {t('Vaga {n} de {total}', { n: pros.length + i + 1, total: maxPros })}
                     </button>
                   </li>
                 ))}
@@ -262,6 +287,29 @@ export default function Team() {
       )}
 
       {confirmDialog}
+      {/* Limite da equipe: oferece aumentar o time (vagas extras, na tela de compra) */}
+      <Modal
+        open={limitOpen}
+        size="sm"
+        title={t('Sua equipe está completa')}
+        onClose={() => setLimitOpen(false)}
+        footer={
+          <>
+            <button type="button" className="btn-secondary" onClick={() => setLimitOpen(false)}>{t('Cancelar')}</button>
+            <button type="button" className="btn-primary justify-between" onClick={() => navigate('/admin/assinatura/equipe')}>
+              {t('Aumentar time')} <span className="btn-dot"><ArrowRight size={16} /></span>
+            </button>
+          </>
+        }
+      >
+        <div className="flex flex-col items-center gap-4 text-center">
+          <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-broto text-floresta"><Users size={26} /></span>
+          <p className="text-lg font-semibold">{t('Você atingiu o limite de {n} profissionais.', { n: maxPros })}</p>
+          <p className="text-sm text-ardosia">
+            {t('Para adicionar mais alguém, compre mais espaço na equipe: cada profissional a mais custa {price} por mês, ou 12% a menos pagando o ano.', { price: brl(EXTRA_PROFESSIONAL_CENTS) })}
+          </p>
+        </div>
+      </Modal>
       <Modal
         open={editing !== null}
         title={editing?.kind === 'service' ? (editing.item ? t('Editar serviço') : t('Novo serviço')) : editing?.item ? t('Editar profissional') : t('Novo profissional')}

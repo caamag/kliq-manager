@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react'
 import { AlertTriangle, Eye, EyeOff, Loader2, X } from 'lucide-react'
 import { initials } from '../lib/format'
 import { useI18n } from '../lib/i18n'
@@ -93,6 +93,7 @@ export function Modal({ open, title, onClose, children, footer, size = 'md' }: {
   size?: 'sm' | 'md'
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
   const { t } = useI18n()
   useEffect(() => {
     const d = ref.current
@@ -104,6 +105,7 @@ export function Modal({ open, title, onClose, children, footer, size = 'md' }: {
   return (
     <dialog
       ref={ref}
+      aria-labelledby={titleId}
       onClose={onClose}
       // overflow-hidden: só a área de conteúdo rola (uma barra de rolagem, nunca duas)
       className={`modal m-0 h-[100dvh] max-h-none w-screen max-w-none overflow-hidden overscroll-contain border-0 bg-white p-0 text-noite backdrop:bg-noite/40 backdrop:backdrop-blur-sm sm:m-auto sm:h-fit sm:max-h-[85vh] sm:rounded-[24px] sm:border sm:border-borda sm:shadow-lift ${
@@ -113,7 +115,7 @@ export function Modal({ open, title, onClose, children, footer, size = 'md' }: {
       {open && (
         <div className="flex h-full flex-col sm:max-h-[calc(85vh-2px)]">
           <div className="flex items-center justify-between gap-4 border-b border-borda px-5 pb-3.5 pt-[max(0.875rem,env(safe-area-inset-top))] sm:px-6 sm:py-4">
-            <h2 className="text-xl font-semibold">{title}</h2>
+            <h2 id={titleId} className="text-xl font-semibold">{title}</h2>
             <button type="button" onClick={onClose} className="btn-icon h-10 w-10 shrink-0" aria-label={t('Fechar')}>
               <X size={18} />
             </button>

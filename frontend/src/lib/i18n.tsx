@@ -102,6 +102,7 @@ const SERVER_TEMPLATES = [
   'Estoque insuficiente: há {n} unidade(s) de {name}.',
   'O limite é de {n} profissionais por estabelecimento.',
   'Só é possível agendar com até {n} dias de antecedência.',
+  'Dá para adicionar até {n} profissionais por compra.',
 ]
 export function translateServer(message: string): string {
   if (current === 'pt') return message
