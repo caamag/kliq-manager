@@ -84,6 +84,8 @@ export class ProfessionalsService {
     const p = await this.prisma.$transaction(async (tx) => {
       await tx.professionalService.deleteMany({ where: { professionalId: id } });
       await tx.workShift.deleteMany({ where: { professionalId: id } });
+      // Sessões encerradas: os aparelhos dele param de receber push até entrar de novo
+      if (dto.password) await tx.deviceToken.deleteMany({ where: { professionalId: id } });
       return tx.professional.update({
         where: { id },
         data: {
@@ -188,10 +190,14 @@ export class ProfessionalsService {
       // 400, não 401: o app trata 401 como sessão expirada e deslogaria
       throw new BadRequestException('A senha atual não confere.');
     }
-    const updated = await this.prisma.professional.update({
-      where: { id },
-      data: { passwordHash: await bcrypt.hash(dto.newPassword, 10), sessionVersion: { increment: 1 } },
-    });
+    const [, updated] = await this.prisma.$transaction([
+      // Os outros aparelhos saem; este registra o push de novo com o token novo
+      this.prisma.deviceToken.deleteMany({ where: { professionalId: id } }),
+      this.prisma.professional.update({
+        where: { id },
+        data: { passwordHash: await bcrypt.hash(dto.newPassword, 10), sessionVersion: { increment: 1 } },
+      }),
+    ]);
     return { token: await this.jwt.signAsync(professionalPayload(updated)) };
   }
 

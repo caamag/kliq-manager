@@ -10,6 +10,7 @@ import { PublicModule } from './public/public.module';
 import { ProductsModule } from './products/products.module';
 import { ReportsModule } from './reports/reports.module';
 import { BillingModule } from './billing/billing.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { HealthController } from './health.controller';
 import { jwtSecret } from './common/jwt-secret';
 
@@ -30,6 +31,7 @@ import { jwtSecret } from './common/jwt-secret';
     ProductsModule,
     ReportsModule,
     BillingModule,
+    NotificationsModule,
   ],
   controllers: [HealthController],
 })

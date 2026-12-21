@@ -4,13 +4,18 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { STRIPE } from '../src/billing/stripe.provider';
+import { PUSH } from '../src/notifications/fcm.sender';
 import { nowLocal } from '../src/common/time';
 import { PrismaService } from '../src/prisma/prisma.service';
 
-/** `stripe`: troca o cliente do Stripe (um falso nos testes de cobrança; null = pagamentos desligados) */
-export async function createApp(opts: { stripe?: unknown } = {}) {
+/**
+ * `stripe`: troca o cliente do Stripe (um falso nos testes de cobrança; null = pagamentos desligados).
+ * `push`: troca o envio de notificações (um falso nos testes de push; sem ele, push desligado).
+ */
+export async function createApp(opts: { stripe?: unknown; push?: unknown } = {}) {
   let builder = Test.createTestingModule({ imports: [AppModule] });
   if ('stripe' in opts) builder = builder.overrideProvider(STRIPE).useValue(opts.stripe);
+  if ('push' in opts) builder = builder.overrideProvider(PUSH).useValue(opts.push);
   const moduleRef = await builder.compile();
   const app = configureApp(moduleRef.createNestApplication({ rawBody: true }));
   await app.init();

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Janela noite enquanto o Compose carrega: emenda direto na abertura da marca -->
+    <style name="Theme.Kliq" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/noite</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <!-- Só para os campos de cartão da Stripe (Views do Material Components) -->
+    <style name="Theme.Kliq.Stripe" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <item name="colorPrimary">#195609</item>
+        <item name="colorAccent">#195609</item>
+        <item name="colorControlActivated">#195609</item>
+        <item name="android:textColorPrimary">#031C04</item>
+        <item name="android:textColorSecondary">#435559</item>
+    </style>
+</resources>

@@ -41,6 +41,7 @@ model Establishment {
   products      Product[]
   productSales  ProductSale[]
   payments      BillingPayment[]
+  devices       DeviceToken[]
 }
 
 /// Cobrança da assinatura do Kliq. stripeId = pi_ (Pix e anual), sub_ (1ª mensal) ou in_ (renovação).
@@ -144,6 +145,7 @@ model Professional {
   shifts       WorkShift[]
   appointments Appointment[]
   timeOffs     TimeOff[]
+  devices      DeviceToken[]
 }
 
 model ProfessionalService {
@@ -211,4 +213,22 @@ model Appointment {
 
   @@index([establishmentId, date])
   @@index([professionalId, date])
+}
+
+/// Aparelho que recebe notificações push (app Android, via Firebase Cloud Messaging).
+/// professionalId null = aparelho do admin. Um token é de um só login por vez.
+model DeviceToken {
+  token           String        @id
+  establishmentId String
+  establishment   Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  professionalId  String?
+  professional    Professional? @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  /// "android"
+  platform        String        @default("android")
+  /// idioma do app no aparelho ("pt" | "en" | "es"): o texto da notificação sai nele
+  lang            String        @default("pt")
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([establishmentId])
 }
