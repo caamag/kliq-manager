@@ -43,6 +43,8 @@ data class Professional(
     val hasAccess: Boolean = false,
     val serviceIds: List<String> = emptyList(),
     val shifts: List<Shift> = emptyList(),
+    /** false = além do limite de vagas: continua cadastrado, mas fora do agendamento online */
+    val bookable: Boolean = true,
 )
 
 @Serializable
@@ -174,6 +176,24 @@ data class BillingStatus(
     val inGrace: Boolean = false,
     val autoRenew: Boolean = false,
     val subscription: Boolean = false,
+    val seats: SeatInfo? = null,
+)
+
+/** Vagas da equipe: incluídas no plano + pacotes extras comprados (cobrança única, renovada à mão) */
+@Serializable
+data class SeatInfo(val included: Int = 5, val extra: Int = 0, val limit: Int = 5, val packs: List<SeatPack> = emptyList())
+
+@Serializable
+data class SeatPack(val id: String, val quantity: Int, val expiresAt: String, val active: Boolean = true, val inGrace: Boolean = false)
+
+/** Compra de vagas: [quantity] para um pacote novo ou [packId] para renovar um pacote (mesma quantidade) */
+@Serializable
+data class SeatsCheckoutRequest(
+    val period: String,
+    val method: String,
+    val quantity: Int? = null,
+    val packId: String? = null,
+    val paymentMethodId: String? = null,
 )
 
 @Serializable
