@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Science
@@ -72,6 +73,8 @@ import com.kliq.manager.R
 import com.kliq.manager.data.Billing
 import com.kliq.manager.data.BillingStatus
 import com.kliq.manager.data.CheckoutRequest
+import com.kliq.manager.data.CheckoutResult
+import com.kliq.manager.data.SeatInfo
 import com.kliq.manager.data.EXTRA_PROFESSIONAL_CENTS
 import com.kliq.manager.data.FEATURE_LABELS
 import com.kliq.manager.data.INCLUDED_PROFESSIONALS
@@ -110,18 +113,42 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class Step { PLAN, PAYMENT, DONE }
+internal enum class Step { PLAN, PAYMENT, DONE }
 
 private val STRIPE_KEY = BuildConfig.STRIPE_KEY
-private val stripeConfigured = STRIPE_KEY.isNotBlank()
-private val stripeTestMode = STRIPE_KEY.startsWith("pk_test_")
+internal val stripeConfigured = STRIPE_KEY.isNotBlank()
+internal val stripeTestMode = STRIPE_KEY.startsWith("pk_test_")
+
+/**
+ * Uma compra pelas telas de pagamento: a assinatura de um plano ou vagas extras na equipe.
+ * [recurring] = cartão vira assinatura mensal; [pixMonthly] = Pix novo a cada mês.
+ */
+internal class Purchase(
+    val total: Int,
+    val recurring: Boolean,
+    val pixMonthly: Boolean,
+    val months: Int,
+    val submitLabel: String,
+    val activation: String,
+    val start: suspend (method: String, paymentMethodId: String?) -> CheckoutResult,
+)
+
+internal fun planPurchase(plan: Plan, period: String) = Purchase(
+    total = chargeCents(plan, period),
+    recurring = period == "monthly",
+    pixMonthly = period == "monthly",
+    months = if (period == "monthly") 1 else 12,
+    submitLabel = t("Assinar {name}", "name" to plan.name),
+    activation = t("A assinatura é ativada assim que o pagamento for confirmado."),
+    start = { method, pm -> Billing.checkout(CheckoutRequest(plan.id, period, method, pm)) },
+)
 
 /**
  * Assinatura: escolha do plano e do pagamento (Pix ou cartão), com a Stripe.
  * O valor é calculado no backend; aqui só se escolhe plano, período e forma de pagamento.
  */
 @Composable
-fun SubscriptionScreen(onNavigate: (Section) -> Unit, scroll: ScrollState) {
+fun SubscriptionScreen(onNavigate: (Section) -> Unit, scroll: ScrollState, onSeats: (String?) -> Unit = {}) {
     var step by remember { mutableStateOf(Step.PLAN) }
     var period by remember { mutableStateOf("annual") }
     var plan by remember { mutableStateOf<Plan?>(null) }
@@ -148,7 +175,7 @@ fun SubscriptionScreen(onNavigate: (Section) -> Unit, scroll: ScrollState) {
             },
             align = TextAlign.Center,
         )
-        Steps(step)
+        Steps(step, "Plano")
     }
 
     if (!payable) Notice(Icons.Filled.Info, AnnotatedOrText(t("Os pagamentos ainda não estão disponíveis. Tente novamente mais tarde.")))
@@ -157,6 +184,7 @@ fun SubscriptionScreen(onNavigate: (Section) -> Unit, scroll: ScrollState) {
     when (step) {
         Step.PLAN -> {
             if (billing != null) CurrentPlan(billing)
+            billing?.seats?.let { TeamSeatsCard(it, onSeats) }
             PlanPicker(period, { period = it }) { plan = it; step = Step.PAYMENT }
         }
         Step.PAYMENT -> plan?.let { p ->
@@ -171,7 +199,7 @@ fun SubscriptionScreen(onNavigate: (Section) -> Unit, scroll: ScrollState) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, null, Modifier.size(16.dp), tint = Kliq.Floresta)
                         Text(t("Trocar de plano"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Kliq.Floresta)
                     }
-                    if (payable) PaymentOptions(p, period, method, { method = it }) { step = Step.DONE }
+                    if (payable) PaymentOptions(planPurchase(p, period), method, { method = it }) { step = Step.DONE }
                     else AlertBox(t("Os pagamentos ainda não estão disponíveis. Tente novamente mais tarde."))
                 }
             }
@@ -180,10 +208,10 @@ fun SubscriptionScreen(onNavigate: (Section) -> Unit, scroll: ScrollState) {
     }
 }
 
-private data class AnnotatedOrText(val text: String?, val annotated: androidx.compose.ui.text.AnnotatedString? = null)
+internal data class AnnotatedOrText(val text: String?, val annotated: androidx.compose.ui.text.AnnotatedString? = null)
 
 @Composable
-private fun Notice(icon: androidx.compose.ui.graphics.vector.ImageVector, content: AnnotatedOrText) {
+internal fun Notice(icon: androidx.compose.ui.graphics.vector.ImageVector, content: AnnotatedOrText) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Kliq.Amber50).padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -195,8 +223,8 @@ private fun Notice(icon: androidx.compose.ui.graphics.vector.ImageVector, conten
 }
 
 @Composable
-private fun Steps(step: Step) {
-    val items = listOf("Plano", "Pagamento", "Confirmação")
+internal fun Steps(step: Step, first: String) {
+    val items = listOf(first, "Pagamento", "Confirmação")
     val current = step.ordinal
     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         items.forEachIndexed { i, label ->
@@ -316,7 +344,7 @@ private fun PlanCard(plan: Plan, period: String, modifier: Modifier, onChoose: (
 }
 
 @Composable
-private fun DetailRow(label: String, value: String, labelColor: Color, valueColor: Color) =
+internal fun DetailRow(label: String, value: String, labelColor: Color, valueColor: Color) =
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = labelColor)
         Text(value, fontSize = 14.sp, color = valueColor)
@@ -386,10 +414,53 @@ private fun CurrentPlan(billing: BillingStatus) {
     }
 }
 
+/* ---------- Equipe: vagas extras ---------- */
+
+/** Tamanho da equipe, atalho para aumentar e os pacotes de vagas comprados (com renovação) */
+@Composable
+private fun TeamSeatsCard(seats: SeatInfo, onSeats: (String?) -> Unit) {
+    KCard(Modifier.fillMaxWidth().enter(1)) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Kliq.Broto), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Groups, null, Modifier.size(20.dp), tint = Kliq.Floresta)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(t("Sua equipe: até {n} profissionais", "n" to seats.limit), fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (seats.extra > 0) t("{included} incluídos no plano + {extra} vaga(s) extra(s).", "included" to seats.included, "extra" to seats.extra)
+                        else t("{included} incluídos no plano. Cada profissional a mais custa {price} por mês.", "included" to seats.included, "price" to brl(EXTRA_PROFESSIONAL_CENTS)),
+                        fontSize = 14.sp, color = Kliq.Ardosia,
+                    )
+                }
+            }
+            PrimaryButton(t("Aumentar minha equipe"), { onSeats(null) }, Modifier.fillMaxWidth(), icon = Icons.Filled.PersonAdd, spread = true)
+            seats.packs.forEach { p ->
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Kliq.Borda))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(if (p.quantity == 1) t("1 vaga extra") else t("{n} vagas extras", "n" to p.quantity), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        val date = isoDateLong(p.expiresAt)
+                        Text(
+                            when {
+                                !p.active -> t("Venceu em {date}. Os profissionais além do limite saíram do agendamento.", "date" to date)
+                                p.inGrace -> t("Venceu em {date}. Renove para não perder as vagas.", "date" to date)
+                                else -> t("Válido até {date}.", "date" to date)
+                            },
+                            fontSize = 14.sp, color = if (p.active && !p.inGrace) Kliq.Ardosia else Kliq.Red700,
+                        )
+                    }
+                    SecondaryButton(t("Renovar"), { onSeats(p.id) }, icon = Icons.Filled.Refresh)
+                }
+            }
+        }
+    }
+}
+
 /* ---------- 2. Pagamento ---------- */
 
 private const val POLL_MS = 4000L
-private val METHOD_LABEL = mapOf("pix" to "Pix", "card" to "cartão de crédito", "google_pay" to "Google Pay")
+internal val METHOD_LABEL = mapOf("pix" to "Pix", "card" to "cartão de crédito", "google_pay" to "Google Pay")
 
 /**
  * Cobra no backend com o cartão (PaymentMethod criado pelo SDK da Stripe) e trata o 3D Secure.
@@ -398,10 +469,10 @@ private val METHOD_LABEL = mapOf("pix" to "Pix", "card" to "cartão de crédito"
 private class CardPayment(private val context: Context, private val launcher: PaymentLauncher) {
     var pendingAuth: CompletableDeferred<PaymentResult>? = null
 
-    suspend fun pay(plan: Plan, period: String, widget: CardMultilineWidget): Boolean {
+    suspend fun pay(purchase: Purchase, widget: CardMultilineWidget): Boolean {
         val params = widget.paymentMethodCreateParams ?: throw IllegalStateException(t("Confira os dados do cartão."))
         val pm = Stripe(context, STRIPE_KEY).createPaymentMethod(params)
-        val res = Billing.checkout(CheckoutRequest(plan.id, period, "card", pm.id))
+        val res = purchase.start("card", pm.id)
         if (res.status == "paid") {
             runCatching { Billing.sync(res.id) }
             return true
@@ -427,35 +498,36 @@ private class CardPayment(private val context: Context, private val launcher: Pa
 
 private fun Throwable.payMessage() = message?.takeIf { it.isNotBlank() } ?: t("Algo deu errado. Tente novamente.")
 
+/** Formas de pagamento (Pix ou cartão) de uma compra */
 @Composable
-private fun PaymentOptions(plan: Plan, period: String, method: String, onMethod: (String) -> Unit, onDone: () -> Unit) {
-    val total = chargeCents(plan, period)
+internal fun PaymentOptions(purchase: Purchase, method: String, onMethod: (String) -> Unit, onDone: () -> Unit) {
+    val total = purchase.total
     var pending by remember { mutableStateOf(false) }
-    if (pending) { PendingNotice(); return }
+    if (pending) { PendingNotice(purchase.activation); return }
 
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             MethodOption(method == "pix", { onMethod("pix") }, Icons.Filled.QrCode2, t("Pix à vista"),
-                if (period == "annual") t("{price} de uma vez", "price" to brl(total)) else t("{price} por mês", "price" to brl(total)))
+                if (purchase.pixMonthly) t("{price} por mês", "price" to brl(total)) else t("{price} de uma vez", "price" to brl(total)))
             MethodOption(method == "card", { onMethod("card") }, Icons.Filled.CreditCard, t("Cartão de crédito"),
-                if (period == "annual") t("{price} de uma vez", "price" to brl(total)) else t("Cobrança automática todo mês"))
+                if (purchase.recurring) t("Cobrança automática todo mês") else t("{price} de uma vez", "price" to brl(total)))
         }
-        if (method == "pix") PixForm(plan, period, onDone)
-        else CardForm(plan, period, onDone) { pending = true }
+        if (method == "pix") PixForm(purchase, onDone)
+        else CardForm(purchase, onDone) { pending = true }
     }
 }
 
 @Composable
-private fun PendingNotice() {
+private fun PendingNotice(activation: String) {
     Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SmallSpinner(Kliq.Floresta, 28.dp)
         Text(t("Pagamento em processamento"), fontWeight = FontWeight.SemiBold)
-        Muted(t("O banco ainda está confirmando.") + " " + t("A assinatura é ativada assim que o pagamento for confirmado."), align = TextAlign.Center)
+        Muted(t("O banco ainda está confirmando.") + " " + activation, align = TextAlign.Center)
     }
 }
 
 @Composable
-private fun PixForm(plan: Plan, period: String, onDone: () -> Unit) {
+private fun PixForm(purchase: Purchase, onDone: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var charge by remember { mutableStateOf<Pair<String, PixCharge>?>(null) }
@@ -472,7 +544,7 @@ private fun PixForm(plan: Plan, period: String, onDone: () -> Unit) {
         expired = false
         scope.launch {
             try {
-                val res = Billing.checkout(CheckoutRequest(plan.id, period, "pix"))
+                val res = purchase.start("pix", null)
                 val pix = res.pix ?: throw IllegalStateException(t("Não foi possível gerar o Pix. Tente novamente."))
                 charge = res.id to pix
             } catch (e: Exception) {
@@ -520,11 +592,11 @@ private fun PixForm(plan: Plan, period: String, onDone: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (expired) AlertBox(t("Este Pix expirou ou não foi aprovado. Gere um novo código."))
             else Muted(
-                t("Ao gerar o Pix, você recebe um QR code e um código copia e cola.") + " " + t("A assinatura é ativada assim que o pagamento for confirmado.") +
-                    if (period == "monthly") " " + t("No plano mensal, um novo Pix é gerado a cada mês.") else "",
+                t("Ao gerar o Pix, você recebe um QR code e um código copia e cola.") + " " + purchase.activation +
+                    if (purchase.pixMonthly) " " + t("No plano mensal, um novo Pix é gerado a cada mês.") else "",
             )
             if (error.isNotEmpty()) AlertBox(error)
-            PrimaryButton(if (busy) t("Gerando Pix…") else t("Gerar Pix de {price}", "price" to brl(chargeCents(plan, period))), ::generate, Modifier.fillMaxWidth(), icon = Icons.Filled.QrCode2, busy = busy, spread = true)
+            PrimaryButton(if (busy) t("Gerando Pix…") else t("Gerar Pix de {price}", "price" to brl(purchase.total)), ::generate, Modifier.fillMaxWidth(), icon = Icons.Filled.QrCode2, busy = busy, spread = true)
         }
         return
     }
@@ -573,13 +645,13 @@ private fun PixForm(plan: Plan, period: String, onDone: () -> Unit) {
 }
 
 @Composable
-private fun CardForm(plan: Plan, period: String, onDone: () -> Unit, onPending: () -> Unit) {
+private fun CardForm(purchase: Purchase, onDone: () -> Unit, onPending: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var widget by remember { mutableStateOf<CardMultilineWidget?>(null) }
-    val total = chargeCents(plan, period)
+    val total = purchase.total
     // 3D Secure: o resultado volta por aqui e destrava o pagamento em andamento
     val holder = remember { arrayOfNulls<CardPayment>(1) }
     val launcher = PaymentLauncher.rememberLauncher(STRIPE_KEY, null) { result -> holder[0]?.pendingAuth?.complete(result) }
@@ -591,7 +663,7 @@ private fun CardForm(plan: Plan, period: String, onDone: () -> Unit, onPending: 
         busy = true
         scope.launch {
             try {
-                if (payment.pay(plan, period, w)) onDone() else onPending()
+                if (payment.pay(purchase, w)) onDone() else onPending()
             } catch (e: Exception) {
                 error = e.userMessage(e.payMessage())
             } finally {
@@ -607,16 +679,19 @@ private fun CardForm(plan: Plan, period: String, onDone: () -> Unit, onPending: 
             modifier = Modifier.fillMaxWidth(),
         )
         Muted(
-            if (period == "monthly") t("O valor de {price} é cobrado automaticamente todo mês. Cancele quando quiser.", "price" to brl(total))
-            else t("Cobrança única de {price}, válida por 12 meses.", "price" to brl(total)),
+            when {
+                purchase.recurring -> t("O valor de {price} é cobrado automaticamente todo mês. Cancele quando quiser.", "price" to brl(total))
+                purchase.months == 12 -> t("Cobrança única de {price}, válida por 12 meses.", "price" to brl(total))
+                else -> t("Cobrança única de {price}, válida por 1 mês.", "price" to brl(total))
+            },
         )
         if (error.isNotEmpty()) AlertBox(error)
-        PrimaryButton(if (busy) t("Processando…") else t("Assinar {name}", "name" to plan.name), ::submit, Modifier.fillMaxWidth(), icon = Icons.Filled.Lock, busy = busy, enabled = widget != null, spread = true)
+        PrimaryButton(if (busy) t("Processando…") else purchase.submitLabel, ::submit, Modifier.fillMaxWidth(), icon = Icons.Filled.Lock, busy = busy, enabled = widget != null, spread = true)
     }
 }
 
 @Composable
-private fun MethodOption(active: Boolean, onClick: () -> Unit, icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, text: String) {
+internal fun MethodOption(active: Boolean, onClick: () -> Unit, icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, text: String) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (active) Kliq.Broto else Color.White)
             .border(2.dp, if (active) Kliq.Floresta else Kliq.Borda, RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(16.dp),

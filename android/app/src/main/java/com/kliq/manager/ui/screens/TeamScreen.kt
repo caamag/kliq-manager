@@ -55,6 +55,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kliq.manager.data.Api
+import com.kliq.manager.data.Billing
+import com.kliq.manager.data.EXTRA_PROFESSIONAL_CENTS
 import com.kliq.manager.data.DeleteResult
 import com.kliq.manager.data.Professional
 import com.kliq.manager.data.Service
@@ -88,6 +90,7 @@ import com.kliq.manager.ui.components.KCard
 import com.kliq.manager.ui.components.KCheckbox
 import com.kliq.manager.ui.components.KField
 import com.kliq.manager.ui.components.KModal
+import com.kliq.manager.ui.admin.Section
 import com.kliq.manager.ui.components.LinkText
 import com.kliq.manager.ui.components.Muted
 import com.kliq.manager.ui.components.PageHeader
@@ -117,7 +120,6 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 
-private const val MAX_PROS = 5
 // Tons claros da paleta para os ícones dos serviços (seguem a ordem do catálogo)
 private val TINTS = listOf(Kliq.TileLime to Kliq.Floresta, Kliq.TileGreen to Kliq.Floresta, Kliq.TileSlate to Kliq.Ardosia, Kliq.Broto to Kliq.FolhaSimbolo)
 
@@ -139,7 +141,7 @@ internal fun proBody(name: String, phone: String, email: String, active: Boolean
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TeamScreen() {
+fun TeamScreen(onNavigate: (Section) -> Unit = {}) {
     var services by remember { mutableStateOf<List<Service>?>(null) }
     var pros by remember { mutableStateOf<List<Professional>>(emptyList()) }
     var timeOff by remember { mutableStateOf<List<TimeOff>>(emptyList()) }
@@ -147,10 +149,17 @@ fun TeamScreen() {
     var error by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
     var reload by remember { mutableIntStateOf(0) }
+    var limitOpen by remember { mutableStateOf(false) }
     val confirm = rememberConfirm()
     val scope = rememberCoroutineScope()
     I18n.lang
+    // Limite da equipe: 5 do plano + vagas extras ativas
+    val maxPros = Billing.professionalLimit
 
+    /** Novo profissional: no limite, explica e oferece aumentar a equipe */
+    fun addPro() { if (pros.size >= maxPros) limitOpen = true else editing = Editing.Pro(null) }
+
+    LaunchedEffect(Unit) { runCatching { Billing.refresh() } }
     LaunchedEffect(reload) {
         try {
             coroutineScope {
@@ -228,7 +237,7 @@ fun TeamScreen() {
             description = t("Catálogo de serviços, profissionais e quem atende cada serviço, tudo numa tela."),
             actions = {
                 SecondaryButton(t("Novo serviço"), { editing = Editing.Svc(null) }, icon = Icons.Filled.Add)
-                PrimaryButton(t("Adicionar profissional"), { editing = Editing.Pro(null) }, icon = Icons.Filled.PersonAdd, enabled = pros.size < MAX_PROS)
+                PrimaryButton(t("Adicionar profissional"), ::addPro, icon = Icons.Filled.PersonAdd)
             },
         )
     }
@@ -243,7 +252,7 @@ fun TeamScreen() {
                 0 -> Tile(TileStyle.Green, Icons.Filled.ContentCut, t("Serviços ativos"), "${active.size}", t("{n} inativo(s)", "n" to list.size - active.size), m)
                 1 -> Tile(TileStyle.Lime, Icons.Filled.AccountBalanceWallet, t("Preço médio"), brl(avgPrice), t("entre os serviços ativos"), m)
                 2 -> Tile(TileStyle.Slate, Icons.Filled.Groups, t("Profissionais"), "${pros.size}", t("{n} na escala hoje", "n" to pros.count { p -> p.shifts.any { it.weekday == today } }), m,
-                    valueSuffix = t("de {total}", "total" to MAX_PROS))
+                    valueSuffix = t("de {total}", "total" to maxPros))
                 else -> Tile(TileStyle.Dark, Icons.Filled.Check, t("Cobertura"), "${active.size - uncovered.size}/${active.size}",
                     if (uncovered.isNotEmpty()) t("{n} serviço(s) sem ninguém", "n" to uncovered.size) else t("todo serviço tem profissional"), m)
             }
@@ -305,7 +314,7 @@ fun TeamScreen() {
         KCard(Modifier.fillMaxWidth().enter(2)) {
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 SectionTitle(t("Profissionais"), Icons.Filled.Groups)
-                Muted(t("{n} de {total}", "n" to pros.size, "total" to MAX_PROS))
+                Muted(t("{n} de {total}", "n" to pros.size, "total" to maxPros))
             }
             pros.forEachIndexed { i, p ->
                 if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Kliq.Borda))
@@ -319,6 +328,7 @@ fun TeamScreen() {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(p.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (!p.bookable) Pill(t("Fora do agendamento"), Kliq.Red50, Kliq.Red700)
                             if (!p.hasAccess) Pill(t("Sem acesso"), Kliq.Amber100, Kliq.Amber900)
                             Text(t("{n} serviço(s)", "n" to p.serviceIds.size) + (p.phone?.let { " · $it" } ?: ""), fontSize = 14.sp, color = Kliq.Ardosia, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -333,7 +343,18 @@ fun TeamScreen() {
                     IconCircle(Icons.Filled.Delete, t("Remover {name}", "name" to p.name), { removePro(p) }, size = 36.dp)
                 }
             }
-            for (k in 0 until MAX_PROS - pros.size) {
+            if (pros.size >= maxPros) {
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 10.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+                        .border(1.5.dp, Color(0xFFB9CBB3), RoundedCornerShape(12.dp)).clickable { limitOpen = true },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                ) {
+                    Icon(Icons.Filled.PersonAdd, null, Modifier.size(16.dp), tint = Kliq.Floresta)
+                    Text(t("Aumentar minha equipe"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Kliq.Floresta)
+                }
+            }
+            for (k in 0 until maxOf(0, maxPros - pros.size)) {
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 10.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
                         .border(1.5.dp, Color(0xFFB9CBB3), RoundedCornerShape(12.dp)).clickable { editing = Editing.Pro(null) },
@@ -341,7 +362,7 @@ fun TeamScreen() {
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 ) {
                     Icon(Icons.Filled.Add, null, Modifier.size(16.dp), tint = Kliq.Floresta)
-                    Text(t("Vaga {n} de {total}", "n" to pros.size + k + 1, "total" to MAX_PROS), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Kliq.Ardosia)
+                    Text(t("Vaga {n} de {total}", "n" to pros.size + k + 1, "total" to maxPros), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Kliq.Ardosia)
                 }
             }
         }
@@ -354,6 +375,30 @@ fun TeamScreen() {
     }
 
     ConfirmHost(confirm)
+    KModal(
+        limitOpen,
+        t("Sua equipe está completa"),
+        onClose = { limitOpen = false },
+        footer = {
+            PrimaryButton(t("Aumentar time"), { limitOpen = false; onNavigate(Section.VAGAS) }, Modifier.fillMaxWidth(), spread = true)
+            SecondaryButton(t("Cancelar"), { limitOpen = false }, Modifier.fillMaxWidth(), minHeight = 48.dp)
+        },
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(vertical = 48.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Box(Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(Kliq.Broto), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Groups, null, Modifier.size(26.dp), tint = Kliq.Floresta)
+            }
+            Text(t("Você atingiu o limite de {n} profissionais.", "n" to maxPros), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            Muted(
+                t("Para adicionar mais alguém, compre mais espaço na equipe: cada profissional a mais custa {price} por mês, ou 12% a menos pagando o ano.", "price" to brl(EXTRA_PROFESSIONAL_CENTS)),
+                size = 15.sp, align = TextAlign.Center,
+            )
+        }
+    }
     val ed = editing
     KModal(
         ed != null,

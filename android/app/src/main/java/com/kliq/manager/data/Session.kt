@@ -116,7 +116,14 @@ val FEATURE_LABELS = listOf(
 )
 
 const val INCLUDED_PROFESSIONALS = 5
-const val EXTRA_PROFESSIONAL_CENTS = 1499
+/** Vaga extra na equipe: por mês, ou 12 meses com 12% de desconto (backend/src/billing/plans.ts) */
+const val EXTRA_PROFESSIONAL_CENTS = 899
+const val SEAT_ANNUAL_DISCOUNT = 0.12
+val SEAT_ANNUAL_CENTS = Math.round(EXTRA_PROFESSIONAL_CENTS * 12 * (1 - SEAT_ANNUAL_DISCOUNT)).toInt()
+const val MAX_SEATS_PER_PURCHASE = 20
+
+fun seatChargeCents(quantity: Int, period: String) = quantity * if (period == "monthly") EXTRA_PROFESSIONAL_CENTS else SEAT_ANNUAL_CENTS
+fun seatAnnualSavingsCents(quantity: Int) = quantity * EXTRA_PROFESSIONAL_CENTS * 12 - seatChargeCents(quantity, "annual")
 
 fun getPlan(id: String) = PLANS.first { it.id == id }
 fun chargeCents(plan: Plan, period: String) = if (period == "monthly") plan.monthlyCents else plan.annualMonthlyCents * 12
@@ -140,6 +147,14 @@ object Billing {
     }
 
     suspend fun checkout(req: CheckoutRequest): CheckoutResult = Api.send("/billing/checkout", "POST", req)
+
+    suspend fun checkoutSeats(req: SeatsCheckoutRequest): CheckoutResult = Api.send("/billing/seats/checkout", "POST", req)
+
+    /** Limite de profissionais da conta (5 do plano + vagas extras ativas) */
+    val professionalLimit get() = status?.seats?.limit ?: INCLUDED_PROFESSIONALS
+
+    /** Pacote a renovar ao abrir a tela de vagas (null = compra nova) */
+    var renewPackId by mutableStateOf<String?>(null)
 
     suspend fun sync(id: String): SyncResult {
         val res = Api.request("/billing/payments/$id/sync", SyncResult.serializer(), "POST")

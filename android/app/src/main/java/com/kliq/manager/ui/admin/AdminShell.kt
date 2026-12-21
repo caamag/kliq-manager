@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.Icon
@@ -88,6 +89,7 @@ import com.kliq.manager.ui.screens.ResultsScreen
 import com.kliq.manager.ui.screens.SettingsScreen
 import com.kliq.manager.ui.screens.SubscriptionScreen
 import com.kliq.manager.ui.screens.TeamScreen
+import com.kliq.manager.ui.screens.TeamSeatsScreen
 import com.kliq.manager.ui.theme.Kliq
 import kotlinx.coroutines.delay
 
@@ -101,6 +103,8 @@ enum class Section(val label: String, val icon: ImageVector, val feature: Featur
     ESTABELECIMENTO("Estabelecimento", Icons.Filled.Storefront, Feature.ESTABELECIMENTO),
     PERFIL("Meu perfil", Icons.Filled.Person, proOnly = true),
     ASSINATURA("Assinatura", Icons.Filled.CreditCard, adminOnly = true),
+    /** Compra de vagas extras na equipe: fora do menu, aberta pela Equipe ou pela Assinatura */
+    VAGAS("Aumente sua equipe", Icons.Filled.PersonAdd, adminOnly = true),
 }
 
 /** Menu do admin e do profissional, na mesma ordem do site */
@@ -123,6 +127,8 @@ fun AdminShell() {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     var tourOpen by remember { mutableStateOf(false) }
     var section by rememberSaveable { mutableStateOf(Section.AGENDA) }
+    // De onde se abriu a compra de vagas (o voltar do Android retorna para lá)
+    var seatsFrom by rememberSaveable { mutableStateOf(Section.ASSINATURA) }
 
     val role = if (pro != null) "professional" else "admin"
     val userId = pro?.id ?: est?.id
@@ -146,12 +152,14 @@ fun AdminShell() {
             pro == null && target.feature != null && !Billing.can(target.feature) -> Section.ASSINATURA
             else -> target
         }
+        if (allowed == Section.VAGAS && section != Section.VAGAS) seatsFrom = section
+        if (allowed != Section.VAGAS) Billing.renewPackId = null
         section = allowed
         menuOpen = false
     }
 
     BackHandler(enabled = menuOpen) { menuOpen = false }
-    BackHandler(enabled = !menuOpen && section != Section.AGENDA) { section = Section.AGENDA }
+    BackHandler(enabled = !menuOpen && section != Section.AGENDA) { go(if (section == Section.VAGAS) seatsFrom else Section.AGENDA) }
     // Toque numa notificação de agendamento: vai para a agenda (que abre o dia)
     LaunchedEffect(com.kliq.manager.data.Push.openDate) {
         if (com.kliq.manager.data.Push.openDate != null) { section = Section.AGENDA; menuOpen = false }
@@ -189,7 +197,7 @@ fun AdminShell() {
         ) {
             MenuPanel(
                 nav = nav,
-                current = section,
+                current = if (section == Section.VAGAS) Section.ASSINATURA else section,
                 onPick = ::go,
                 onClose = { menuOpen = false },
                 onHelp = { menuOpen = false; tourOpen = true },
@@ -225,13 +233,14 @@ private fun SectionContent(s: Section, onNavigate: (Section) -> Unit) {
     ) {
         when (s) {
             Section.AGENDA -> AgendaScreen(onNavigate)
-            Section.EQUIPE -> TeamScreen()
+            Section.EQUIPE -> TeamScreen(onNavigate)
             Section.PRODUTOS -> ProductsScreen()
             Section.RESULTADOS -> ResultsScreen()
             Section.FUNCIONAMENTO -> HoursScreen()
             Section.ESTABELECIMENTO -> SettingsScreen()
             Section.PERFIL -> ProfileScreen()
-            Section.ASSINATURA -> SubscriptionScreen(onNavigate, scroll)
+            Section.ASSINATURA -> SubscriptionScreen(onNavigate, scroll) { packId -> onNavigate(Section.VAGAS); Billing.renewPackId = packId }
+            Section.VAGAS -> TeamSeatsScreen(onNavigate, scroll)
         }
     }
 }
