@@ -21,7 +21,7 @@ internal object Translations {
         m["Ocultar senha"] = arrayOf("Hide password", "Ocultar contraseña")
         m["Mostrar senha"] = arrayOf("Show password", "Mostrar contraseña")
         m["Somente visualização. Só o administrador da conta pode alterar."] = arrayOf("View only. Only the account administrator can make changes.", "Solo lectura. Solo el administrador de la cuenta puede hacer cambios.")
-        m["Sem conexão com o servidor. Verifique se a API está rodando."] = arrayOf("Can’t reach the server. Check that the API is running.", "Sin conexión con el servidor. Verifica que la API esté funcionando.")
+        m["Sem conexão com a internet. Confira o sinal e tente de novo."] = arrayOf("No internet connection. Check your signal and try again.", "Sin conexión a internet. Revisa la señal e inténtalo de nuevo.")
         m["Algo deu errado. Tente novamente."] = arrayOf("Something went wrong. Please try again.", "Algo salió mal. Inténtalo de nuevo.")
         m["Não foi possível salvar."] = arrayOf("Couldn’t save.", "No se pudo guardar.")
         m["Não foi possível atualizar."] = arrayOf("Couldn’t update.", "No se pudo actualizar.")

@@ -66,7 +66,7 @@ object Api {
         val res = try {
             client.newCall(builder.build()).execute()
         } catch (e: IOException) {
-            throw ApiError(0, t("Sem conexão com o servidor. Verifique se a API está rodando."))
+            throw ApiError(0, t("Sem conexão com a internet. Confira o sinal e tente de novo."))
         }
         res.use {
             val text = it.body?.string().orEmpty()
