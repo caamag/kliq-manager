@@ -651,7 +651,8 @@ fun Segmented(
             val bg by androidx.compose.animation.animateColorAsState(if (on) activeBg else Color.Transparent, label = "seg")
             Box(
                 Modifier
-                    .then(if (fill) Modifier.weight(1f) else Modifier)
+                    // Preenchendo a largura, cada opção ganha espaço conforme o texto: "Esta semana" não espreme
+                    .then(if (fill) Modifier.weight(maxOf(label.length, 4).toFloat()) else Modifier)
                     .heightIn(min = height)
                     .clip(CircleShape)
                     .background(bg)
@@ -659,7 +660,7 @@ fun Segmented(
                     .padding(horizontal = if (fill) 4.dp else 16.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, fontSize = fontSize, fontWeight = FontWeight.SemiBold, color = if (on) activeFg else Kliq.Ardosia, maxLines = 1)
+                Text(label, fontSize = fontSize, fontWeight = FontWeight.SemiBold, color = if (on) activeFg else Kliq.Ardosia, maxLines = 1, softWrap = false)
             }
         }
     }
