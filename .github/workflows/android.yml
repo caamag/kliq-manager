@@ -1,0 +1,45 @@
+name: Android
+
+# Só roda quando o app Android (ou as traduções que ele copia do site) muda.
+on:
+  pull_request:
+    paths:
+      - android/**
+      - frontend/src/lib/translations.ts
+      - .github/workflows/android.yml
+  push:
+    branches: [main]
+    paths:
+      - android/**
+      - frontend/src/lib/translations.ts
+      - .github/workflows/android.yml
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android · testes e build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Traduções em dia com o site
+        run: node android/scripts/gen-translations.mjs --check
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Testes e build
+        working-directory: android
+        # no Windows o git pode não guardar o bit de execução do gradlew
+        run: chmod +x gradlew && ./gradlew :app:testDebugUnitTest :app:assembleDebug --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kliq-manager-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          retention-days: 7

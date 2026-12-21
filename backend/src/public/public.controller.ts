@@ -7,7 +7,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AppointmentCodeDto, BookingDto, SlotsQueryDto } from '../appointments/appointments.dto';
 import { BOOKING_WINDOW_DAYS, SchedulingService } from '../appointments/scheduling.service';
 import { serializeHour } from '../establishment/establishment.service';
-import { nowLocal, toHHMM } from '../common/time';
+import { nowLocal, toHHMM, toMin } from '../common/time';
+import { NotificationsService } from '../notifications/notifications.service';
 
 /** Depois de tantas tentativas com código errado, o link de cancelamento trava */
 export const MAX_CODE_ATTEMPTS = 10;
@@ -57,6 +58,7 @@ export class PublicController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly scheduling: SchedulingService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   @Get()
@@ -109,7 +111,19 @@ export class PublicController {
   @Post('appointments')
   async book(@Param('slug') slug: string, @Body() dto: BookingDto) {
     const est = await this.find(slug);
-    return this.scheduling.book(est.id, { ...dto, professionalId: dto.professionalId ?? null });
+    const appt = await this.scheduling.book(est.id, { ...dto, professionalId: dto.professionalId ?? null });
+    // Avisa o admin e o profissional no app antes de responder (a Vercel congela a função depois da resposta)
+    await this.notifications.notify('booked', {
+      id: appt.id,
+      establishmentId: est.id,
+      professionalId: appt.professional.id,
+      customerName: appt.customerName,
+      date: appt.date,
+      startMin: toMin(appt.start),
+      service: appt.service,
+      professional: appt.professional,
+    });
+    return appt;
   }
 
   /**
@@ -136,6 +150,7 @@ export class PublicController {
       data: { status: 'CANCELLED', cancelledByCustomer: true },
       include: FULL,
     });
+    await this.notifications.notify('cancelled', updated);
     return customerView(updated);
   }
 
